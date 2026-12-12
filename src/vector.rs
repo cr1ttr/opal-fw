@@ -1,0 +1,74 @@
+/*\==============================================================[-  o  x]===\*/
+/*\  OpalFramework - vector.rs                                               \*/
+/*\==========================================================================\*/
+/*\                                                                          \*/
+/*\  Copyright (c) 2026 Isabelle Hall                                        \*/
+/*\                                                                          \*/
+/*\  Permission is hereby granted, free of charge, to any person obtaining   \*/
+/*\  a copy of this software and associated documentation files (the         \*/
+/*\  "Software"), to deal in the Software without restriction, including     \*/
+/*\  without limitation the rights to use, copy, modify, merge, publish,     \*/
+/*\  distribute, sublicense, and/or sell copies of the Software, and to      \*/
+/*\  permit persons to whom the Software is furnished to do so, subject to   \*/
+/*\  the following conditions:                                               \*/
+/*\                                                                          \*/
+/*\  The above copyright notice and this permission notice shall be          \*/
+/*\  included in all copies or substantial portions of the Software.         \*/
+/*\                                                                          \*/
+/*\  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,         \*/
+/*\  EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF      \*/
+/*\  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  \*/
+/*\  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY    \*/
+/*\  CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,    \*/
+/*\  TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE       \*/
+/*\  SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.                  \*/
+/*\                                                                          \*/
+/*\--------------------------------------------------------------------------\*/
+
+use std::ops::{Add, Mul, Sub};
+use num_traits::{Float, Num};
+
+use crate::util::lerp;
+
+#[derive(Debug, Clone, Copy)]
+pub struct Vector2<T: Num> {
+    pub x: T, 
+    pub y: T
+}
+
+impl<T: Float> Vector2<T> {    
+    pub fn new(x: T, y: T) -> Self {
+        Self { x, y }
+    }
+
+    pub fn lerp(&self, rhs: Self, t: T) -> Self {
+        Self { 
+            x: lerp(self.x, rhs.x, t), 
+            y: lerp(self.y, rhs.y, t) 
+        }
+    }
+}
+
+impl<T: Float> Add for Vector2<T> {
+    type Output = Self;
+
+    fn add(self, rhs: Self) -> Self::Output {
+        Self { x: self.x + rhs.x, y: self.y + rhs.y }
+    }
+}
+
+impl<T: Float> Sub for Vector2<T> {
+    type Output = Self;
+
+    fn sub(self, rhs: Self) -> Self::Output {
+        Self { x: self.x - rhs.x, y: self.y - rhs.y }
+    }
+}
+
+impl<T: Float> Mul<T> for Vector2<T> {
+    type Output = Self;
+
+    fn mul(self, rhs: T) -> Self::Output {
+        Self { x: self.x * rhs, y: self.y * rhs }
+    }
+}
