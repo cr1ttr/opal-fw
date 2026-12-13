@@ -6,7 +6,6 @@
   <a href="https://docs.rs/opal-fw/latest/opal_fw/"><img src="https://img.shields.io/docsrs/opal-fw?style=for-the-badge"></a>
   <img src="https://img.shields.io/crates/d/opal-fw?style=for-the-badge">
   <img src="https://img.shields.io/crates/l/opal-fw?style=for-the-badge">
-  <a href="https://ko-fi.com/cr1ttr"><img src="./docs/support_me_on_kofi_blue.png"></a>
 </div>
 <br>
 <hr>
@@ -104,7 +103,7 @@ Any found violations of this may lead to being banned from contributing in the f
 
 # Support
 
-If you like what you see, please consider donating, sharing or giving the project a star! ⭐  
+If you like what you see, please consider [donating](https://ko-fi.com/cr1ttr), sharing or giving the project a star! ⭐  
 It takes time, energy, and opportunity cost to develop big projects like this and I plan to keep it free and open source.      
 Your support greatly helps the development of this project.  
 
