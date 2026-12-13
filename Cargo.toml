@@ -10,7 +10,6 @@ categories = ["game-development", "game-engines", "multimedia", "graphics", "gui
 [dependencies]
 bytemuck = { version = "1.25.2", features = ["derive"] }
 log = "0.4.35"
-num-traits = "0.2.19"
 pollster = "1.0.3"
 thiserror = "2.0.21"
 wgpu = "31.0.1"

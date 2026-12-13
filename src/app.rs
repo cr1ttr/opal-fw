@@ -25,12 +25,10 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
-use std::{num::NonZeroUsize, sync::Arc};
+use std::{fmt::Debug, sync::Arc};
 
-use num_traits::Float;
 use wgpu::{
     Adapter, 
-    Color, 
     Device, 
     DeviceDescriptor, 
     FeaturesWGPU, 
@@ -56,11 +54,11 @@ use winit::{
 };
 
 use crate::{
-    graphics::{
+    color::Color, generic::Float, graphics::{
         DrawCommand, 
         GraphicsSubsytem, 
         SurfaceInfo
-    }, util::remap, vector::Vector2, vertex::Vertex
+    }, math::remap, vector::{Vector2, Vector2I}, vertex::Vertex
 };
 
 /// The entry point for all things `opal_fw`.
@@ -68,6 +66,8 @@ pub trait ApplicationHandler {
     fn init(&mut self, ctx: &mut ApplicationContext);
     fn update(&mut self, ctx: &mut ApplicationContext);
     fn draw(&mut self, ctx: &mut ApplicationContext);
+    
+    #[allow(unused)]
     fn input(&mut self, ctx: &mut ApplicationContext) {}
 }
 
@@ -114,16 +114,16 @@ impl<'a, T: ApplicationHandler> winit::application::ApplicationHandler for Appli
 
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::CursorMoved { device_id, position } => {
+            WindowEvent::CursorMoved { device_id: _, position } => {
                 ctx.mouse.position = Vector2 { x: position.x, y: position.y };
 
-                let s_size = ctx.surface_size().to_logical(1.0);
-                let w_size = ctx.window_size().to_logical(1.0);
+                let s_size = ctx.surface_size();
+                let w_size = ctx.window_size();
 
-                ctx.mouse.position.x = remap(0.0, w_size.width, 0.0, s_size.width, ctx.mouse.position.x);
-                ctx.mouse.position.y = remap(0.0, w_size.height, s_size.height, 0.0, ctx.mouse.position.y);
+                ctx.mouse.position.x = remap(0.0, w_size.x as f64, 0.0, s_size.y as f64, ctx.mouse.position.x);
+                ctx.mouse.position.y = remap(0.0, w_size.x as f64, s_size.y as f64, 0.0, ctx.mouse.position.y);
             },
-            WindowEvent::MouseInput { device_id, state, button } => {
+            WindowEvent::MouseInput { device_id: _, state, button } => {
                 ctx.mouse.button = Some(button);
                 ctx.mouse.pressed = state == ElementState::Pressed;
                 ctx.mouse.released = state == ElementState::Released;
@@ -203,6 +203,10 @@ impl ApplicationContext {
         }
     } 
 
+    pub fn resize_window(&mut self, size: Vector2I<u32>) {
+        let _ = self.window.request_inner_size(PhysicalSize::new(size.x, size.y));
+    }
+
     pub fn get_surface(&self) -> &Surface<'static> {
         &self.surface_info.surface
     }
@@ -217,6 +221,14 @@ impl ApplicationContext {
             self.surface_info.config.height = height;
             self.surface_info.surface.configure(&self.device, &self.surface_info.config);
         }
+    }
+
+    pub fn set_title(&mut self, title: &str) {
+        self.window.set_title(title);
+    }
+
+    pub fn set_resizeable(&mut self, resizable: bool) {
+        self.window.set_resizable(resizable);
     }
 
 
@@ -235,7 +247,12 @@ impl ApplicationContext {
             depth_slice: None,
             resolve_target: None,
             ops: Operations {
-                load: LoadOp::Clear(clear_color),
+                load: LoadOp::Clear(wgpu::Color { 
+                    r: clear_color.r as f64, 
+                    g: clear_color.g as f64, 
+                    b: clear_color.b as f64, 
+                    a: 1.0
+                }),
                 store: StoreOp::Store,
             },
         })];
@@ -303,15 +320,15 @@ impl ApplicationContext {
 
     // }
 
-    pub fn window_size(&self) -> PhysicalSize<u32> {
-        self.window.inner_size()
+    pub fn window_size(&self) -> Vector2I<u32> {
+        let size = self.window.inner_size();
+        Vector2I::new(size.width, size.height)
     }
 
-    pub fn surface_size(&self) -> PhysicalSize<u32> {
+    pub fn surface_size(&self) -> Vector2I<u32> {
         let w = self.surface_info.config.width;
         let h = self.surface_info.config.height;
-
-        PhysicalSize::new(w, h)
+        Vector2I::new(w, h)
     } 
 
     // NOTE: could potentially be a copy-on-write in the event that a vertex is already in clip space.
@@ -323,12 +340,12 @@ impl ApplicationContext {
         vertex.position[1] = remap(0.0, h as f32, -1.0, 1.0, vertex.position[1]);
     }
 
-    fn vec_to_clip_space<T: Float>(&self, vertex: &mut Vector2<T>) {
+    fn vec_to_clip_space<T: Float + Debug>(&self, vertex: &mut Vector2<T>) {
         let w = self.get_surface_config().width;
         let h = self.get_surface_config().height;
 
-        vertex.x = remap(T::zero(), num_traits::cast(w).unwrap(), num_traits::cast(-1.0).unwrap(), num_traits::cast(1.0).unwrap(), vertex.x);
-        vertex.y = remap(T::zero(), num_traits::cast(h).unwrap(), num_traits::cast(-1.0).unwrap(), num_traits::cast(1.0).unwrap(), vertex.y);
+        vertex.x = remap(T::zero(), T::from_f64(w.into()), T::from_f64(-1.0), T::from_f64(1.0), vertex.x);
+        vertex.y = remap(T::zero(), T::from_f64(h.into()), T::from_f64(-1.0), T::from_f64(1.0), vertex.y);
     }
 
     fn create_surface_texture(&self) -> Option<SurfaceTexture> {

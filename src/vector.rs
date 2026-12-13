@@ -26,49 +26,59 @@
 /*\--------------------------------------------------------------------------\*/
 
 use std::ops::{Add, Mul, Sub};
-use num_traits::{Float, Num};
+use crate::generic::{Float, Integer};
+use crate::math::lerp;
 
-use crate::util::lerp;
+macro_rules! vector2_impl {
+    ($name:ident, $constraint:ident) => {
+        #[derive(Debug, Clone, Copy)]
+        pub struct $name<T: $constraint> {
+            pub x: T,
+            pub y: T   
+        }
 
-#[derive(Debug, Clone, Copy)]
-pub struct Vector2<T: Num> {
-    pub x: T, 
-    pub y: T
+
+        impl<T: $constraint> $name<T> {    
+            pub fn new(x: T, y: T) -> Self {
+                Self { x, y }
+            }
+        }
+
+        impl<T: $constraint> Add for $name<T> {
+            type Output = Self;
+
+            fn add(self, rhs: Self) -> Self::Output {
+                Self { x: self.x + rhs.x, y: self.y + rhs.y }
+            }
+        }
+
+        impl<T: $constraint> Sub for $name<T> {
+            type Output = Self;
+
+            fn sub(self, rhs: Self) -> Self::Output {
+                Self { x: self.x - rhs.x, y: self.y - rhs.y }
+            }
+        }
+
+        impl<T: $constraint> Mul<T> for $name<T> {
+            type Output = Self;
+
+            fn mul(self, rhs: T) -> Self::Output {
+                Self { x: self.x * rhs, y: self.y * rhs }
+            }
+        }
+    };
 }
 
-impl<T: Float> Vector2<T> {    
-    pub fn new(x: T, y: T) -> Self {
-        Self { x, y }
-    }
+vector2_impl!(Vector2, Float);
+vector2_impl!(Vector2I, Integer);
 
+
+impl<T: Float> Vector2<T> {
     pub fn lerp(&self, rhs: Self, t: T) -> Self {
         Self { 
             x: lerp(self.x, rhs.x, t), 
             y: lerp(self.y, rhs.y, t) 
         }
-    }
-}
-
-impl<T: Float> Add for Vector2<T> {
-    type Output = Self;
-
-    fn add(self, rhs: Self) -> Self::Output {
-        Self { x: self.x + rhs.x, y: self.y + rhs.y }
-    }
-}
-
-impl<T: Float> Sub for Vector2<T> {
-    type Output = Self;
-
-    fn sub(self, rhs: Self) -> Self::Output {
-        Self { x: self.x - rhs.x, y: self.y - rhs.y }
-    }
-}
-
-impl<T: Float> Mul<T> for Vector2<T> {
-    type Output = Self;
-
-    fn mul(self, rhs: T) -> Self::Output {
-        Self { x: self.x * rhs, y: self.y * rhs }
     }
 }

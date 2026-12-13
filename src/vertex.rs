@@ -26,9 +26,10 @@
 /*\--------------------------------------------------------------------------\*/
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::{Color, VertexFormat};
+use wgpu::VertexFormat;
 
 use crate::vector::Vector2;
+
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable, Default)]

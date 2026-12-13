@@ -31,8 +31,8 @@ use std::num::{NonZero, NonZeroUsize};
 use std::sync::Arc;
 
 use log::warn;
-use num_traits::Float;
-use wgpu::PolygonMode::{Fill, Line, Point};
+use crate::generic::Float;
+use wgpu::PolygonMode::{Fill, Line};
 use wgpu::PrimitiveTopology::{LineList, PointList, TriangleList, TriangleStrip};
 use wgpu::util::{BufferInitDescriptor, DeviceExt};
 
@@ -56,12 +56,13 @@ use wgpu::{
     TextureUsages
 };
 
-use wgpu::Color;
 use winit::dpi::PhysicalSize;
 use winit::window::Window;
 use crate::vector::Vector2;
 use crate::vertex::Vertex;
 use crate::vtx;
+use crate::color::Color;
+
 
 #[derive(Debug, Clone)]
 pub(crate) enum DrawCommand {
@@ -203,7 +204,7 @@ impl GraphicsSubsytem {
         d.lerp(e, t)
     }
 
-    pub(crate) fn render_cubic_curve<T: Float + Debug>(
+    pub(crate) fn render_cubic_curve<T: Float + Into<f32>>(
         &mut self, 
         p0: Vector2<T>, 
         p1: Vector2<T>,
@@ -216,8 +217,8 @@ impl GraphicsSubsytem {
         let mut point_list = vec![];
 
         for i in 0..segments.get() {
-            let t0: T = num_traits::cast(i as f64 / n as f64).unwrap();
-            let t1: T = num_traits::cast((i + 1) as f64 / n as f64).unwrap();
+            let t0: T = T::from_f64(i as f64 / n as f64);
+            let t1: T = T::from_f64((i as f64 + 1 as f64) / n as f64);
 
             let vec1 = self.sample_cubic_curve(p0, p1, p2, p3, t0);
             let vec2 = self.sample_cubic_curve(p0, p1, p2, p3, t1);
@@ -227,8 +228,8 @@ impl GraphicsSubsytem {
 
         let v = point_list.iter().map(|v| {
             vtx!(
-                num_traits::cast(v.x).unwrap(), 
-                num_traits::cast(v.y).unwrap(), 
+                v.x.into(), 
+                v.y.into(), 
                 crate::color::Color::WHITE
             )
         }).collect::<Vec<Vertex>>();

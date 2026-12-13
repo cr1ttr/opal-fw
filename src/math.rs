@@ -25,9 +25,8 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
-use std::f32::consts::PI;
 
-use num_traits::Float;
+use crate::generic::Float;
 
 pub fn screen_to_clip(w: u32, h: u32, x: i32, y: i32) -> (f32, f32) {
     let clip_x = remap(0.0, w as f32, -1.0, 1.0, x as f32);
@@ -60,9 +59,9 @@ pub fn remap<T: Float>(
 }
 
 pub fn rad_to_deg<T: Float>(rad: T) -> T {
-    (T::from(180.0).unwrap() / T::from(PI).unwrap()) * rad
+    (T::from_f64(180.0) / T::pi()) * rad
 }
 
 pub fn deg_to_rad<T: Float>(deg: T) -> T {
-    (T::from(PI).unwrap() / T::from(180.0).unwrap()) * deg
+    (T::pi() / T::from_f64(180.0)) * deg
 }
