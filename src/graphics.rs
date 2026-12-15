@@ -34,7 +34,7 @@ use log::warn;
 use crate::generic::Float;
 use wgpu::PolygonMode::{Fill, Line};
 use wgpu::PrimitiveTopology::{LineList, PointList, TriangleList, TriangleStrip};
-use wgpu::util::{BufferInitDescriptor, DeviceExt};
+use wgpu::util::{BufferInitDescriptor, DeviceExt, RenderEncoder};
 
 use wgpu::{
     Adapter, 
@@ -76,7 +76,21 @@ pub(crate) enum DrawCommand {
     Quad([Vertex; 4]),
     TriangleListWireFrame(Vec<Vertex>),
     LineList(Vec<Vertex>),
-    CubicCurve([Vector2<f32>; 4])
+    CubicCurve([Vector2<f32>; 4]),
+    
+    /// Draws an arbitrarily sized primitive with no guarantees that the operation will succeed or produce expected results.
+    /// Front faces are determined by vertex winding, the current wgpu implementation expects counter-clockwise winding for front faces.
+    ///
+    /// Manually dispatches a primitive draw call to the wgpu backend.
+    /// 
+    /// Note: There is a runtime cost associated with runtime-dispatching over static-dispatch currently,
+    /// for now opal does not provide an escape hatch for this.
+    
+    Primitive {
+        kind: PrimitiveTopology,
+        vertex_buffer: Vec<Vertex>,
+        index_buffer: Vec<u32>
+    }
 }
 
 impl DrawCommand {
@@ -91,6 +105,7 @@ impl DrawCommand {
             DrawCommand::Quad(v)                  => gfx.render_primitive(render_pass, &v.to_vec(), TriangleStrip, Fill),
             DrawCommand::LineList(v)              => gfx.render_primitive(render_pass, v, LineList, Fill),
             DrawCommand::CubicCurve(v)            => gfx.render_cubic_curve(v[0], v[1], v[2], v[3], render_pass, NonZeroUsize::new(16).unwrap()),
+            DrawCommand::Primitive { kind, vertex_buffer, index_buffer } => {}
             _ => warn!("Trying to draw with an unimplemented command...")
         }
     }
@@ -185,6 +200,7 @@ impl GraphicsSubsytem {
         }));
 
         render_pass.set_vertex_buffer(0, self.vertex_buffer.as_ref().unwrap().slice(..));
+
         render_pass.draw(0..vertices.len() as u32, 0..1);
     }
 
