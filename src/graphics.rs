@@ -175,7 +175,7 @@ impl GraphicsSubsytem {
         primitive: PrimitiveTopology,
         mode: PolygonMode
     ) {
-        let Some(pipeline) = self.primitive_pipeline.get(primitive, mode) else { return };
+        let Some(pipeline) = self.primitive_pipeline.get(primitive) else { return };
         render_pass.set_pipeline(pipeline);
 
         self.vertex_buffer = Some(self.device.create_buffer_init(&BufferInitDescriptor {
@@ -239,12 +239,12 @@ impl GraphicsSubsytem {
 }
 
 pub struct PrimitivePipeline {
-    pipelines: HashMap<(PrimitiveTopology, PolygonMode), RenderPipeline>,
+    pipelines: HashMap<PrimitiveTopology, RenderPipeline>,
 }
 
 impl PrimitivePipeline {
     pub(crate) fn new(device: &Device, surface_config: &SurfaceConfiguration) -> Self {
-        let mut pipelines = HashMap::<(PrimitiveTopology, PolygonMode), RenderPipeline>::new();
+        let mut pipelines = HashMap::<PrimitiveTopology, RenderPipeline>::new();
 
         let topology_list = [ 
             PrimitiveTopology::LineList,
@@ -256,32 +256,11 @@ impl PrimitivePipeline {
 
         for topology in topology_list {
             pipelines.insert(
-                (topology, PolygonMode::Fill), 
+                topology, 
                 create_topology_pipeline(
                     device, 
                     surface_config, 
                     topology,
-                    PolygonMode::Fill
-                )
-            );
-
-            pipelines.insert(
-                (topology, PolygonMode::Line), 
-                create_topology_pipeline(
-                    device, 
-                    surface_config, 
-                    topology,
-                    PolygonMode::Line
-                )
-            );
-
-            pipelines.insert(
-                (topology, PolygonMode::Line), 
-                create_topology_pipeline(
-                    device, 
-                    surface_config, 
-                    topology,
-                    PolygonMode::Point
                 )
             );
         }
@@ -291,8 +270,8 @@ impl PrimitivePipeline {
         }
     }
 
-    pub fn get(&self, topology: PrimitiveTopology, polygon_mode: PolygonMode) -> Option<&RenderPipeline> {
-        if let Some(pipeline) = self.pipelines.get(&(topology, polygon_mode)) {
+    pub fn get(&self, topology: PrimitiveTopology) -> Option<&RenderPipeline> {
+        if let Some(pipeline) = self.pipelines.get(&topology) {
             Some(pipeline)
         } else {
             eprintln!("Trying to use a pipeline that doesn't exist yet. Create it.");
@@ -306,7 +285,6 @@ pub(crate) fn create_topology_pipeline (
     device: &Device, 
     surface_config: &SurfaceConfiguration,
     topology: PrimitiveTopology,
-    polygon_mode: PolygonMode
 ) -> RenderPipeline {
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { 
         label: None,
@@ -328,7 +306,7 @@ pub(crate) fn create_topology_pipeline (
             front_face: FrontFace::Ccw,
             cull_mode: None,
             unclipped_depth: false,
-            polygon_mode,
+            polygon_mode: PolygonMode::Fill,
             conservative: false,
         }, 
         depth_stencil: None,
