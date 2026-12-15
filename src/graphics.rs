@@ -32,6 +32,7 @@ use std::sync::Arc;
 
 use log::warn;
 use crate::generic::Float;
+use crate::math::sample_cubic_curve;
 use wgpu::PolygonMode::{Fill, Line};
 use wgpu::PrimitiveTopology::{LineList, PointList, TriangleList, TriangleStrip};
 use wgpu::util::{BufferInitDescriptor, DeviceExt, RenderEncoder};
@@ -81,8 +82,6 @@ pub(crate) enum DrawCommand {
     /// Draws an arbitrarily sized primitive with no guarantees that the operation will succeed or produce expected results.
     /// Front faces are determined by vertex winding, the current wgpu implementation expects counter-clockwise winding for front faces.
     ///
-    /// Manually dispatches a primitive draw call to the wgpu backend.
-    /// 
     /// Note: There is a runtime cost associated with runtime-dispatching over static-dispatch currently,
     /// for now opal does not provide an escape hatch for this.
     
@@ -236,8 +235,8 @@ impl GraphicsSubsytem {
             let t0: T = T::from_f64(i as f64 / n as f64);
             let t1: T = T::from_f64((i as f64 + 1 as f64) / n as f64);
 
-            let vec1 = self.sample_cubic_curve(p0, p1, p2, p3, t0);
-            let vec2 = self.sample_cubic_curve(p0, p1, p2, p3, t1);
+            let vec1 = sample_cubic_curve(p0, p1, p2, p3, t0);
+            let vec2 = sample_cubic_curve(p0, p1, p2, p3, t1);
             point_list.push(vec1);
             point_list.push(vec2);
         }
