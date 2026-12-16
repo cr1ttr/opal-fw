@@ -25,7 +25,12 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+use std::num::ParseIntError;
+
 use bytemuck::{Pod, Zeroable};
+use thiserror::Error;
+
+use crate::math::inv_lerp;
 
 
 /// A struct for representing color - normalized RGB. 
@@ -185,6 +190,41 @@ impl Color {
     pub const WHITE_SMOKE         : Self = Self { r: 0.96, g: 0.96, b: 0.96 };
     pub const YELLOW              : Self = Self { r: 1.00, g: 1.00, b: 0.00 };
     pub const YELLOW_GREEN        : Self = Self { r: 0.60, g: 0.80, b: 0.20 };
+
+    pub fn from_rgb32(r: f32, g: f32, b: f32) -> Self {
+        Self { r, g, b }
+    }
+
+    pub fn from_rgb8(r: u8, g: u8, b: u8) -> Self {
+        Self { 
+            r: inv_lerp(0.0, 255.0, r as f32), 
+            g: inv_lerp(0.0, 255.0, g as f32), 
+            b: inv_lerp(0.0, 255.0, b as f32), 
+        }
+    }
+
+    pub fn from_hex(hex: &str) -> Result<Self, ColorParseError> {
+        let hex_iter: Vec<_> = hex.trim().strip_prefix("#").unwrap_or(hex).chars().collect();
+        let mut windows = hex_iter.chunks(2);
+
+        let arg_len = windows.len();
+        dbg!(arg_len);
+        if arg_len != 3 { return Err(ColorParseError::BadArgCount(arg_len)) }
+
+        let r = u32::from_str_radix(&windows.next().unwrap().iter().collect::<String>(), 16)? as u8;
+        let g = u32::from_str_radix(&windows.next().unwrap().iter().collect::<String>(), 16)? as u8;
+        let b = u32::from_str_radix(&windows.next().unwrap().iter().collect::<String>(), 16)? as u8;
+
+        Ok(Self::from_rgb8(r, g, b))
+    }
+}
+
+#[derive(Debug, Error)]
+pub enum ColorParseError {
+    #[error("bad arg count, expected 3, got {0}")]
+    BadArgCount(usize),
+    #[error("parse error, {0}")]
+    ParseIntError(#[from] ParseIntError)
 }
 
 impl From<Color> for [f32; 3] {
