@@ -39,20 +39,14 @@ use winit::{
 };
 
 use crate::{
-    color::Color, 
-    
-    graphics::{
+    color::Color, graphics::{
         DrawCommand::{self, CubicCurve}, 
         GraphicsSubsytem, 
         SurfaceInfo
-    }, 
-    
-    math::{
+    }, math::{
         remap, 
         screen_to_clip
-    }, 
-    
-    vector::{Vector2, Vector2I}, 
+    }, vector::{Vector2, Vector2I}, 
 };
 
 /// The entry point for all things `opal_fw`.
@@ -343,7 +337,6 @@ impl ApplicationContext {
             resolution 
         });
     }
-
 
     /// Sends a draw command to the graphics subsystem to draw an arbitrary primitive.
     /// 

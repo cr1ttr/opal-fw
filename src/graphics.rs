@@ -30,7 +30,6 @@ use std::fmt::Debug;
 use std::sync::Arc;
 
 use log::warn;
-use crate::app::ApplicationContext;
 use crate::math::sample_cubic_curve;
 use wgpu::util::{BufferInitDescriptor, DeviceExt};
 
@@ -215,19 +214,6 @@ impl GraphicsSubsytem {
         }
 
         render_pass.draw(0..vertices.len() as u32, 0..1);
-    }
-
-    pub fn draw_triangle (
-        &mut self, 
-        ctx: &mut ApplicationContext,
-        points: &[Vector2<f32>; 3], 
-        color: Color
-    ) {
-        self.draw_commands.push(DrawCommand::Primitive { 
-            kind: PrimitiveTopology::TriangleList, 
-            vertex_buffer: points.iter().map(|v| v.to_vertex(ctx.surface_size(), color)).collect(), 
-            index_buffer: vec![] 
-        });
     }
 
     pub(crate) fn render_cubic_curve (
