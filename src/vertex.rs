@@ -69,6 +69,8 @@ impl Vertex {
 
 impl From<Vector2<f32>> for Vertex {
     fn from(value: Vector2<f32>) -> Self {
-        Vertex { position: [value.x, value.y, 0.0], color: crate::color::Color::WHITE.into() }
+        Vertex { 
+            position: [value.x, value.y, 0.0], 
+            color: crate::color::Color::WHITE.into() }
     }
 }

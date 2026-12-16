@@ -23,7 +23,15 @@ impl ApplicationHandler for App {
             Vector2::new(0.75 * w, 0.75 * h),     
         ];
 
-        ctx.draw_cubic_curve(points);
+        ctx.draw_cubic_curve (
+            points[0], 
+            points[1], 
+            points[2], 
+            points[3], 
+            16,
+            Color::WHITE
+        );
+        
         ctx.window.request_redraw();
     }
 }

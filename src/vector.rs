@@ -26,8 +26,11 @@
 /*\--------------------------------------------------------------------------\*/
 
 use std::ops::{Add, Mul, Sub};
+use crate::color::Color;
 use crate::generic::{Float, Integer};
-use crate::math::lerp;
+use crate::math::{lerp, screen_to_clip};
+use crate::vertex::Vertex;
+use crate::vtx;
 
 macro_rules! vector2_impl {
     ($name:ident, $constraint:ident) => {
@@ -80,5 +83,19 @@ impl<T: Float> Vector2<T> {
             x: lerp(self.x, rhs.x, t), 
             y: lerp(self.y, rhs.y, t) 
         }
+    }
+}
+
+
+impl<F: Float> From<(F, F)> for Vector2<F> {
+    fn from(value: (F, F)) -> Self {
+        Vector2::new(value.0, value.1)
+    }
+} 
+
+impl Vector2<f32> {
+    pub fn to_vertex(&self, screen_size: Vector2I<u32>, color: Color) -> Vertex {
+        let (x, y) = screen_to_clip(screen_size.x, screen_size.y, self.x as i32, self.y as i32);
+        vtx!(x, y, color)
     }
 }

@@ -27,18 +27,14 @@
 
 use std::collections::HashMap;
 use std::fmt::Debug;
-use std::num::{NonZero, NonZeroUsize};
 use std::sync::Arc;
 
 use log::warn;
-use crate::generic::Float;
-use wgpu::PolygonMode::{Fill, Line};
-use wgpu::PrimitiveTopology::{LineList, PointList, TriangleList, TriangleStrip};
+use crate::math::sample_cubic_curve;
 use wgpu::util::{BufferInitDescriptor, DeviceExt};
 
 use wgpu::{
     Adapter, 
-    Buffer, 
     BufferUsages, 
     ColorWrites, 
     Device, 
@@ -65,32 +61,52 @@ use crate::color::Color;
 
 
 #[derive(Debug, Clone)]
+
 pub(crate) enum DrawCommand {
     Clear(Color),
-    Triangle([Vertex; 3]),
-    Line([Vertex; 2]),
-    Point(Vertex),
-    PointList(Vec<Vertex>),
-    TriangleList(Vec<[Vertex; 3]>),
-    #[allow(unused)]
-    Quad([Vertex; 4]),
-    TriangleListWireFrame(Vec<Vertex>),
-    LineList(Vec<Vertex>),
-    CubicCurve([Vector2<f32>; 4])
+    
+    CubicCurve { 
+        points: [Vector2<f32>; 4],
+        resolution: usize,
+        color: Color
+    },
+
+    Primitive {
+        kind: PrimitiveTopology,
+        vertex_buffer: Vec<Vertex>,
+        index_buffer: Vec<u32>
+    }
 }
 
 impl DrawCommand {
-    pub(crate) fn dispatch_cmd(&self, gfx: &mut GraphicsSubsytem, render_pass: &mut RenderPass) {
+    pub(crate) fn dispatch_cmd (
+        &self, 
+        gfx: &mut GraphicsSubsytem, 
+        render_pass: &mut RenderPass
+    ) {
         match self {
-            DrawCommand::Triangle(v)              => gfx.render_primitive(render_pass, &v.to_vec(), TriangleList, Fill),
-            DrawCommand::Line(v)                  => gfx.render_primitive(render_pass, &v.to_vec(), LineList, Fill),
-            DrawCommand::Point(v)                 => gfx.render_primitive(render_pass, &vec![*v], PointList, Fill),
-            DrawCommand::PointList(v)             => gfx.render_primitive(render_pass, v, PointList, Fill),
-            DrawCommand::TriangleList(v)          => gfx.render_primitive(render_pass, &v.into_iter().cloned().flatten().collect(), TriangleList, Fill),
-            DrawCommand::TriangleListWireFrame(v) => gfx.render_primitive(render_pass, v, TriangleList, Line),
-            DrawCommand::Quad(v)                  => gfx.render_primitive(render_pass, &v.to_vec(), TriangleStrip, Fill),
-            DrawCommand::LineList(v)              => gfx.render_primitive(render_pass, v, LineList, Fill),
-            DrawCommand::CubicCurve(v)            => gfx.render_cubic_curve(v[0], v[1], v[2], v[3], render_pass, NonZeroUsize::new(16).unwrap()),
+            DrawCommand::CubicCurve { points, resolution, color } => {
+                gfx.render_cubic_curve(
+                    points,
+                    render_pass, 
+                    *color,
+                    *resolution
+                )
+            }
+
+            DrawCommand::Primitive { 
+                kind, 
+                vertex_buffer, 
+                index_buffer 
+            } => {
+                gfx.render_primitive (
+                    render_pass, 
+                    *kind, 
+                    vertex_buffer, 
+                    index_buffer
+                );
+            }
+            
             _ => warn!("Trying to draw with an unimplemented command...")
         }
     }
@@ -148,16 +164,17 @@ pub struct GraphicsSubsytem {
     pub device: Arc<Device>,
     pub(crate) draw_commands: Vec<DrawCommand>,
     pub primitive_pipeline: PrimitivePipeline,
-    pub vertex_buffer: Option<Buffer>
 }
 
 impl GraphicsSubsytem {
-    pub(crate) fn new(device: Arc<Device>, surface_config: &SurfaceConfiguration) -> Self {
+    pub(crate) fn new (
+        device: Arc<Device>, 
+        surface_config: &SurfaceConfiguration
+    ) -> Self {
         Self { 
             device: device.clone(),
             draw_commands: vec![], 
-            primitive_pipeline: PrimitivePipeline::new(&device.clone(), surface_config),
-            vertex_buffer: None
+            primitive_pipeline: PrimitivePipeline::new(&device.clone(), &surface_config),
         }
     }
 
@@ -167,84 +184,77 @@ impl GraphicsSubsytem {
         self.draw_commands.push(DrawCommand::Clear(color));
     }
 
-
     pub(crate) fn render_primitive (
         &mut self, 
         render_pass: &mut RenderPass,
+        kind: PrimitiveTopology,
         vertices: &Vec<Vertex>,
-        primitive: PrimitiveTopology,
-        mode: PolygonMode
+        indices: &Vec<u32>
     ) {
-        let Some(pipeline) = self.primitive_pipeline.get(primitive, mode) else { return };
+        let Some(pipeline) = self.primitive_pipeline.get(kind) else { return };
         render_pass.set_pipeline(pipeline);
 
-        self.vertex_buffer = Some(self.device.create_buffer_init(&BufferInitDescriptor {
+        let vertex_buffer = self.device.create_buffer_init(&BufferInitDescriptor {
             label: None,
             contents: &bytemuck::cast_slice(vertices),
             usage: BufferUsages::VERTEX,
-        }));
+        });
 
-        render_pass.set_vertex_buffer(0, self.vertex_buffer.as_ref().unwrap().slice(..));
+        render_pass.set_vertex_buffer(0, vertex_buffer.slice(..));
+
+        if indices.len() > 0 {
+            let index_buffer = self.device.create_buffer_init(&BufferInitDescriptor {
+                label: None,
+                contents: &bytemuck::cast_slice(indices),
+                usage: BufferUsages::INDEX,
+            });
+
+            render_pass.set_index_buffer(index_buffer.slice(..), wgpu::IndexFormat::Uint32);
+            render_pass.draw_indexed(0..indices.len() as u32, 0, 0..1);
+        }
+
         render_pass.draw(0..vertices.len() as u32, 0..1);
     }
 
-    pub fn sample_cubic_curve<T: Float> (
+    pub(crate) fn render_cubic_curve (
         &mut self, 
-        p0: Vector2<T>, 
-        p1: Vector2<T>,
-        p2: Vector2<T>,
-        p3: Vector2<T>,        
-        t: T
-    ) -> Vector2<T> {
-        let a = p0.lerp(p1, t);
-        let b = p1.lerp(p2, t);
-        let c = p2.lerp(p3, t);
-        let d = a.lerp(b, t);
-        let e = b.lerp(c, t);
-        d.lerp(e, t)
-    }
-
-    pub(crate) fn render_cubic_curve<T: Float + Into<f32>>(
-        &mut self, 
-        p0: Vector2<T>, 
-        p1: Vector2<T>,
-        p2: Vector2<T>,
-        p3: Vector2<T>,
+        points: &[Vector2<f32>; 4],
         render_pass: &mut RenderPass,
-        segments: NonZero<usize>
+        color: Color,
+        segments: usize
     ) {
-        let n = segments.get();
+        let (p0, p1, p2, p3) = (
+            points[0],
+            points[1],
+            points[2],
+            points[3]
+        );
+
+        let n = segments;
         let mut point_list = vec![];
 
-        for i in 0..segments.get() {
-            let t0: T = T::from_f64(i as f64 / n as f64);
-            let t1: T = T::from_f64((i as f64 + 1 as f64) / n as f64);
+        for i in 0..n {
+            let t0: f32 = i as f32 / n as f32;
+            let t1: f32 = (i as f32 + 1 as f32) / n as f32;
 
-            let vec1 = self.sample_cubic_curve(p0, p1, p2, p3, t0);
-            let vec2 = self.sample_cubic_curve(p0, p1, p2, p3, t1);
+            let vec1 = sample_cubic_curve(p0, p1, p2, p3, t0);
+            let vec2 = sample_cubic_curve(p0, p1, p2, p3, t1);
             point_list.push(vec1);
             point_list.push(vec2);
         }
 
-        let v = point_list.iter().map(|v| {
-            vtx!(
-                v.x.into(), 
-                v.y.into(), 
-                crate::color::Color::WHITE
-            )
-        }).collect::<Vec<Vertex>>();
-
-        self.render_primitive(render_pass, &v, PrimitiveTopology::LineList, PolygonMode::Fill);
+        let v = point_list.iter().map(|v| vtx!(v.x, v.y, color)).collect::<Vec<Vertex>>();
+        self.render_primitive(render_pass, PrimitiveTopology::LineList, &v, &vec![]);
     }
 }
 
 pub struct PrimitivePipeline {
-    pipelines: HashMap<(PrimitiveTopology, PolygonMode), RenderPipeline>,
+    pipelines: HashMap<PrimitiveTopology, RenderPipeline>,
 }
 
 impl PrimitivePipeline {
     pub(crate) fn new(device: &Device, surface_config: &SurfaceConfiguration) -> Self {
-        let mut pipelines = HashMap::<(PrimitiveTopology, PolygonMode), RenderPipeline>::new();
+        let mut pipelines = HashMap::<PrimitiveTopology, RenderPipeline>::new();
 
         let topology_list = [ 
             PrimitiveTopology::LineList,
@@ -256,32 +266,11 @@ impl PrimitivePipeline {
 
         for topology in topology_list {
             pipelines.insert(
-                (topology, PolygonMode::Fill), 
+                topology, 
                 create_topology_pipeline(
                     device, 
-                    surface_config, 
+                    &surface_config, 
                     topology,
-                    PolygonMode::Fill
-                )
-            );
-
-            pipelines.insert(
-                (topology, PolygonMode::Line), 
-                create_topology_pipeline(
-                    device, 
-                    surface_config, 
-                    topology,
-                    PolygonMode::Line
-                )
-            );
-
-            pipelines.insert(
-                (topology, PolygonMode::Line), 
-                create_topology_pipeline(
-                    device, 
-                    surface_config, 
-                    topology,
-                    PolygonMode::Point
                 )
             );
         }
@@ -291,8 +280,8 @@ impl PrimitivePipeline {
         }
     }
 
-    pub fn get(&self, topology: PrimitiveTopology, polygon_mode: PolygonMode) -> Option<&RenderPipeline> {
-        if let Some(pipeline) = self.pipelines.get(&(topology, polygon_mode)) {
+    pub fn get(&self, topology: PrimitiveTopology) -> Option<&RenderPipeline> {
+        if let Some(pipeline) = self.pipelines.get(&topology) {
             Some(pipeline)
         } else {
             eprintln!("Trying to use a pipeline that doesn't exist yet. Create it.");
@@ -306,7 +295,6 @@ pub(crate) fn create_topology_pipeline (
     device: &Device, 
     surface_config: &SurfaceConfiguration,
     topology: PrimitiveTopology,
-    polygon_mode: PolygonMode
 ) -> RenderPipeline {
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { 
         label: None,
@@ -328,7 +316,7 @@ pub(crate) fn create_topology_pipeline (
             front_face: FrontFace::Ccw,
             cull_mode: None,
             unclipped_depth: false,
-            polygon_mode,
+            polygon_mode: PolygonMode::Fill,
             conservative: false,
         }, 
         depth_stencil: None,

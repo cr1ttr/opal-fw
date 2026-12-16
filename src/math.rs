@@ -26,7 +26,7 @@
 /*\--------------------------------------------------------------------------\*/
 
 
-use crate::generic::Float;
+use crate::{generic::Float, vector::Vector2};
 
 pub fn screen_to_clip(w: u32, h: u32, x: i32, y: i32) -> (f32, f32) {
     let clip_x = remap(0.0, w as f32, -1.0, 1.0, x as f32);
@@ -64,4 +64,19 @@ pub fn rad_to_deg<T: Float>(rad: T) -> T {
 
 pub fn deg_to_rad<T: Float>(deg: T) -> T {
     (T::pi() / T::from_f64(180.0)) * deg
+}
+
+pub fn sample_cubic_curve<T: Float> (
+    p0: Vector2<T>, 
+    p1: Vector2<T>,
+    p2: Vector2<T>,
+    p3: Vector2<T>,        
+    t: T
+) -> Vector2<T> {
+    let a = p0.lerp(p1, t);
+    let b = p1.lerp(p2, t);
+    let c = p2.lerp(p3, t);
+    let d = a.lerp(b, t);
+    let e = b.lerp(c, t);
+    d.lerp(e, t)
 }

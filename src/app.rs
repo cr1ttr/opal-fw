@@ -25,25 +25,10 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
-use std::{fmt::Debug, sync::Arc};
+use std::sync::Arc;
 
 use wgpu::{
-    Adapter, 
-    Device, 
-    DeviceDescriptor, 
-    FeaturesWGPU, 
-    Instance, 
-    InstanceDescriptor, 
-    LoadOp, 
-    Operations, 
-    Queue, 
-    RenderPassColorAttachment, 
-    RequestAdapterOptions, 
-    StoreOp, 
-    Surface, 
-    SurfaceConfiguration, 
-    SurfaceTexture, 
-    TextureViewDescriptor
+    Adapter, Device, DeviceDescriptor, FeaturesWGPU, Instance, InstanceDescriptor, LoadOp, Operations, PrimitiveTopology, Queue, RenderPassColorAttachment, RequestAdapterOptions, StoreOp, Surface, SurfaceConfiguration, SurfaceTexture, TextureViewDescriptor
 };
 
 use winit::{
@@ -54,11 +39,14 @@ use winit::{
 };
 
 use crate::{
-    color::Color, generic::Float, graphics::{
-        DrawCommand, 
+    color::Color, graphics::{
+        DrawCommand::{self, CubicCurve}, 
         GraphicsSubsytem, 
         SurfaceInfo
-    }, math::remap, vector::{Vector2, Vector2I}, vertex::Vertex
+    }, math::{
+        remap, 
+        screen_to_clip
+    }, vector::{Vector2, Vector2I}, 
 };
 
 /// The entry point for all things `opal_fw`.
@@ -130,7 +118,6 @@ impl<'a, T: ApplicationHandler> winit::application::ApplicationHandler for Appli
                 
             }
             WindowEvent::RedrawRequested => {
-                ctx.gfx.vertex_buffer = None;
                 ctx.gfx.draw_commands.clear();
                 self.app.update(ctx);
                 self.app.draw(ctx);
@@ -216,11 +203,9 @@ impl ApplicationContext {
     }
 
     pub fn resize_surface(&mut self, width: u32, height: u32) {
-        if width > 0 && height > 0 {
-            self.surface_info.config.width = width;
-            self.surface_info.config.height = height;
-            self.surface_info.surface.configure(&self.device, &self.surface_info.config);
-        }
+        self.surface_info.config.width = width;
+        self.surface_info.config.height = height;
+        self.surface_info.surface.configure(&self.device, &self.surface_info.config);
     }
 
     pub fn set_title(&mut self, title: &str) {
@@ -233,13 +218,14 @@ impl ApplicationContext {
 
 
     fn finish_frame(&mut self) {
+
         let Some(output) = self.create_surface_texture() else { return };
         let view = output.texture.create_view(&TextureViewDescriptor::default());
         let mut encoder = self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
 
         let clear_color = match self.gfx.draw_commands.first() {
             Some(DrawCommand::Clear(color)) => *color,
-            _ => Color::BLACK,
+            _ => Color { r: 0.0125, g: 0.0125, b: 0.0125 },
         };
 
         let color_attachments = &[Some(RenderPassColorAttachment {
@@ -266,59 +252,115 @@ impl ApplicationContext {
                 occlusion_query_set: None, 
                 multiview_mask: None 
             });
-            
-            for command in self.gfx.draw_commands.clone() {
-                command.dispatch_cmd(&mut self.gfx, &mut render_pass);
-            }
+
+            let gfx = &mut self.gfx;
+
+            for command in gfx.draw_commands.clone() {
+                command.dispatch_cmd(gfx, &mut render_pass);
+            }            
         }
 
         self.queue.submit(std::iter::once(encoder.finish()));
         self.queue.present(output);
     }
 
-    pub fn draw_wireframe(&mut self, mut vertices: Vec<Vertex>) {
-        vertices.iter_mut().for_each(|v| self.vert_to_clip_space(v));
-        self.gfx.draw_commands.push(DrawCommand::TriangleListWireFrame(vertices));
+    // Pixel Draw Operations
+
+    pub fn draw_pixel(&mut self, point: Vector2<f32>, color: Color) {
+        self.draw_primitive(PrimitiveTopology::PointList, &vec![point], &vec![], color);
     }
 
-    pub fn draw_triangle_list(&mut self, mut vertices: Vec<[Vertex; 3]>) {
-        vertices.iter_mut().for_each(|v| v.iter_mut().for_each(|v| self.vert_to_clip_space(v)));
-        self.gfx.draw_commands.push(DrawCommand::TriangleList(vertices));
+    pub fn draw_pixel_list(&mut self, points: &Vec<Vector2<f32>>, color: Color) {
+        self.draw_primitive(PrimitiveTopology::PointList, points, &vec![], color);
     }
 
-    pub fn draw_point(&mut self, mut vertex: Vertex) {
-        self.vert_to_clip_space(&mut vertex);
-        self.gfx.draw_commands.push(DrawCommand::Point(vertex));
+    // Line Draw Operations
+
+    pub fn draw_line(&mut self, points: &[Vector2<f32>; 2], color: Color) {
+        self.draw_primitive(PrimitiveTopology::LineList, &points.to_vec(), &vec![], color);
     }
 
-    pub fn draw_point_list(&mut self, mut vertices: Vec<Vertex>) {
-        vertices.iter_mut().for_each(|v| self.vert_to_clip_space(v));
-        self.gfx.draw_commands.push(DrawCommand::PointList(vertices));
+    pub fn draw_line_list(&mut self, points: &[Vector2<f32>; 2], color: Color) {
+        self.draw_primitive(PrimitiveTopology::LineStrip, &points.to_vec(), &vec![], color);
     }
 
-    pub fn draw_triangle(&mut self, mut vertices: [Vertex; 3]) {
-        vertices.iter_mut().for_each(|v| self.vert_to_clip_space(v));
-        self.gfx.draw_commands.push(DrawCommand::Triangle(vertices));
+    pub fn draw_triangle(&mut self, points: &[Vector2<f32>; 3], color: Color) {
+        self.draw_primitive(PrimitiveTopology::TriangleList, &points.to_vec(), &vec![], color);
     }
 
-    pub fn draw_line(&mut self, mut vertices: [Vertex; 2]) {
-        vertices.iter_mut().for_each(|v| self.vert_to_clip_space(v));
-        self.gfx.draw_commands.push(DrawCommand::Line(vertices));
+    // Triangle Draw Operations
+
+    pub fn draw_triangle_strip(&mut self, points: &Vec<Vector2<f32>>, color: Color) {
+        self.draw_primitive(PrimitiveTopology::TriangleStrip, &points, &vec![], color);
     }
 
-    pub fn draw_line_list(&mut self, mut vertices: Vec<Vertex>) {
-        vertices.iter_mut().for_each(|v| self.vert_to_clip_space(v));
-        self.gfx.draw_commands.push(DrawCommand::LineList(vertices));
+    pub fn draw_triangle_list(&mut self, points: &Vec<[Vector2<f32>; 3]>, color: Color) {
+        self.draw_primitive(PrimitiveTopology::LineList, &points.concat(), &vec![], color);
     }
 
-    pub fn draw_cubic_curve(&mut self, mut points: [Vector2<f32>; 4]) {
-        points.iter_mut().for_each(|v| self.vec_to_clip_space(v));
-        self.gfx.draw_commands.push(DrawCommand::CubicCurve(points));
+    pub fn draw_triangle_list_indexed(&mut self, points: &Vec<Vector2<f32>>, indices: &Vec<[u32; 3]>, color: Color) {
+        self.draw_primitive(PrimitiveTopology::TriangleStrip, &points, &indices.concat(), color);
     }
 
-    // pub fn draw_quad(&mut self, mut vertices: [Vertex; 4]) {
 
-    // }
+    /// Sends a draw command to the graphics subsystem to draw a cubic curve.
+    ///
+    /// - `p0` (start)
+    /// - `p1` (control point)
+    /// - `p2` (control point)
+    /// - `p3` (end)
+    /// 
+    /// `resolution` specifies how many line segments are used to drawn the curve.
+    /// 
+    /// if the `resolution` is 0, the function returns early.
+    pub fn draw_cubic_curve (
+        &mut self,  
+        p0: Vector2<f32>,
+        p1: Vector2<f32>,
+        p2: Vector2<f32>,
+        p3: Vector2<f32>,
+        resolution: usize,
+        color: Color
+    ) {
+        if resolution == 0 { return; }
+        let size = self.surface_size();
+        let (w, h) = (size.x, size.y);
+
+        let p0 : Vector2<f32> = screen_to_clip(w, h, p0.x as i32, p0.y as i32).into();
+        let p1 : Vector2<f32> = screen_to_clip(w, h, p1.x as i32, p1.y as i32).into();
+        let p2 : Vector2<f32> = screen_to_clip(w, h, p2.x as i32, p2.y as i32).into();
+        let p3 : Vector2<f32> = screen_to_clip(w, h, p3.x as i32, p3.y as i32).into();
+
+        self.gfx.draw_commands.push(CubicCurve { 
+            points: [p0, p1, p2, p3], 
+            color,
+            resolution 
+        });
+    }
+
+    /// Sends a draw command to the graphics subsystem to draw an arbitrary primitive.
+    /// 
+    /// Requires a type of topology to use, the vertices, the indices, and the color to supply to the vertices.
+    /// 
+    /// If points has a length of 0, the function returns early.
+    /// If indices has a length of 0, the function continues as normal and simply does not use the index buffer.
+    pub fn draw_primitive (
+        &mut self, 
+        kind: PrimitiveTopology,
+        points: &Vec<Vector2<f32>>, 
+        indices: &Vec<u32>,
+        color: Color
+    ) {
+        if points.len() == 0 { return; }
+
+        let points = points.iter().map(|v| v.to_vertex(self.surface_size(), color));
+
+        self.gfx.draw_commands.push(DrawCommand::Primitive { 
+            kind, 
+            vertex_buffer: points.collect(), 
+            index_buffer: indices.to_vec()
+        });
+    }
 
     pub fn window_size(&self) -> Vector2I<u32> {
         let size = self.window.inner_size();
@@ -330,23 +372,6 @@ impl ApplicationContext {
         let h = self.surface_info.config.height;
         Vector2I::new(w, h)
     } 
-
-    // NOTE: could potentially be a copy-on-write in the event that a vertex is already in clip space.
-    fn vert_to_clip_space(&self, vertex: &mut Vertex) {
-        let w = self.get_surface_config().width;
-        let h = self.get_surface_config().height;
-
-        vertex.position[0] = remap(0.0, w as f32, -1.0, 1.0, vertex.position[0]);
-        vertex.position[1] = remap(0.0, h as f32, -1.0, 1.0, vertex.position[1]);
-    }
-
-    fn vec_to_clip_space<T: Float + Debug>(&self, vertex: &mut Vector2<T>) {
-        let w = self.get_surface_config().width;
-        let h = self.get_surface_config().height;
-
-        vertex.x = remap(T::zero(), T::from_f64(w.into()), T::from_f64(-1.0), T::from_f64(1.0), vertex.x);
-        vertex.y = remap(T::zero(), T::from_f64(h.into()), T::from_f64(-1.0), T::from_f64(1.0), vertex.y);
-    }
 
     fn create_surface_texture(&self) -> Option<SurfaceTexture> {
         match self.surface_info.surface.get_current_texture() {
