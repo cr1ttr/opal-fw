@@ -89,4 +89,4 @@ macro_rules! impl_vector_integer {
 }
 
 impl_vector_float!(f32, f64);
-impl_vector_integer!(u8, u16, u32, u64, i8, i16, i32, i64, i128);
+impl_vector_integer!(u8, u16, u32, u64, i8, i16, i32, i64, i128, usize, isize);
