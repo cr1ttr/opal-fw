@@ -303,7 +303,6 @@ impl ApplicationContext {
         self.draw_primitive(PrimitiveTopology::TriangleStrip, &points, &indices.concat(), color);
     }
 
-
     pub fn draw_circle (
         &mut self, 
         position: Vector2<f32>, 
@@ -314,6 +313,14 @@ impl ApplicationContext {
         self.gfx.draw_commands.push(DrawCommand::Circle { position, radius, color, resolution: resolution } );
     }
 
+    pub fn draw_rect (
+        &mut self,
+        position: Vector2<f32>,
+        size: Vector2I<usize>,
+        color: Color
+    ) {
+        self.gfx.draw_commands.push(DrawCommand::Rect { position, size, color })
+    }
 
     /// Sends a draw command to the graphics subsystem to draw a cubic curve.
     ///

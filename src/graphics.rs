@@ -80,6 +80,11 @@ pub(crate) enum DrawCommand {
         radius: usize, 
         color: Color,
         resolution: usize
+    },
+    Rect {
+        position: Vector2<f32>,
+        size: Vector2I<usize>,
+        color: Color
     }
 }
 
@@ -119,7 +124,15 @@ impl DrawCommand {
                 color,
             } => { 
                 gfx.render_circle(render_pass, *position, *radius, *resolution, *color); 
-            }  
+            },
+            
+            DrawCommand::Rect {
+                position,
+                size,
+                color,
+            } => {
+                gfx.render_rect(render_pass, *position, *size, *color);
+            }
             
             _ => warn!("Trying to draw with an unimplemented command...")
         }
@@ -230,6 +243,32 @@ impl GraphicsSubsytem {
         }
 
         render_pass.draw(0..vertices.len() as u32, 0..1);
+    }
+
+    pub(crate) fn render_rect (
+        &mut self,
+        render_pass: &mut RenderPass,
+        position: Vector2<f32>,
+        size: Vector2I<usize>,
+        color: Color
+    ) {
+        let tl = position;
+        let tr = position + Vector2::new(1.0, 0.0) * size.x as f32; 
+        let bl = position + Vector2::new(0.0, 1.0) * size.y as f32; 
+        let br = position + Vector2::new(size.x as f32, size.y as f32); 
+
+        let vertices: Vec<Vertex> = vec![tl, tr, bl, br]
+            .into_iter()
+            .map(|p| p.to_vertex(self.surface_size, color))
+            .collect()    
+        ;
+        
+        let indices = vec![
+            0, 1, 2,
+            1, 2, 3
+        ];
+
+        self.render_primitive(render_pass, PrimitiveTopology::TriangleList, &vertices, &indices);
     }
 
     pub(crate) fn render_circle (
