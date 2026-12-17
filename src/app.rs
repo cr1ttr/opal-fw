@@ -206,6 +206,7 @@ impl ApplicationContext {
         self.surface_info.config.width = width;
         self.surface_info.config.height = height;
         self.surface_info.surface.configure(&self.device, &self.surface_info.config);
+        self.gfx.surface_size = Vector2I::new(width, height);
     }
 
     pub fn set_title(&mut self, title: &str) {
@@ -300,6 +301,17 @@ impl ApplicationContext {
 
     pub fn draw_triangle_list_indexed(&mut self, points: &Vec<Vector2<f32>>, indices: &Vec<[u32; 3]>, color: Color) {
         self.draw_primitive(PrimitiveTopology::TriangleStrip, &points, &indices.concat(), color);
+    }
+
+
+    pub fn draw_circle (
+        &mut self, 
+        position: Vector2<f32>, 
+        radius: usize, 
+        resolution: usize,
+        color: Color
+    ) {
+        self.gfx.draw_commands.push(DrawCommand::Circle { position, radius, color, resolution: resolution } );
     }
 
 
