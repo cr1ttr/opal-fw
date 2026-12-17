@@ -26,6 +26,7 @@
 /*\--------------------------------------------------------------------------\*/
 
 use std::collections::HashMap;
+use std::f32::consts::TAU;
 use std::fmt::Debug;
 use std::sync::Arc;
 
@@ -54,7 +55,7 @@ use wgpu::{
 
 use winit::dpi::PhysicalSize;
 use winit::window::Window;
-use crate::vector::Vector2;
+use crate::vector::{Vector2, Vector2I};
 use crate::vertex::Vertex;
 use crate::vtx;
 use crate::color::Color;
@@ -64,17 +65,21 @@ use crate::color::Color;
 
 pub(crate) enum DrawCommand {
     Clear(Color),
-    
     CubicCurve { 
         points: [Vector2<f32>; 4],
         resolution: usize,
         color: Color
     },
-
     Primitive {
         kind: PrimitiveTopology,
         vertex_buffer: Vec<Vertex>,
         index_buffer: Vec<u32>
+    },
+    Circle {
+        position: Vector2<f32>,
+        radius: usize, 
+        color: Color,
+        resolution: usize
     }
 }
 
@@ -106,6 +111,15 @@ impl DrawCommand {
                     index_buffer
                 );
             }
+
+            DrawCommand::Circle {
+                position,
+                radius,
+                resolution,
+                color,
+            } => { 
+                gfx.render_circle(render_pass, *position, *radius, *resolution, *color); 
+            }  
             
             _ => warn!("Trying to draw with an unimplemented command...")
         }
@@ -164,6 +178,7 @@ pub struct GraphicsSubsytem {
     pub device: Arc<Device>,
     pub(crate) draw_commands: Vec<DrawCommand>,
     pub primitive_pipeline: PrimitivePipeline,
+    pub surface_size: Vector2I<u32>
 }
 
 impl GraphicsSubsytem {
@@ -175,6 +190,7 @@ impl GraphicsSubsytem {
             device: device.clone(),
             draw_commands: vec![], 
             primitive_pipeline: PrimitivePipeline::new(&device.clone(), &surface_config),
+            surface_size: Vector2I::new(surface_config.width, surface_config.height)
         }
     }
 
@@ -214,6 +230,42 @@ impl GraphicsSubsytem {
         }
 
         render_pass.draw(0..vertices.len() as u32, 0..1);
+    }
+
+    pub(crate) fn render_circle (
+        &mut self,
+        render_pass: &mut RenderPass,
+        position: Vector2<f32>,
+        radius: usize,
+        resolution: usize,
+        color: Color
+    ) {
+        let step_v: f32 = TAU / resolution as f32;
+
+        let mut vertices: Vec<Vertex> = vec![];
+        let mut indices: Vec<u32> = vec![];
+
+        vertices.push(position.to_vertex(self.surface_size, color));
+
+        for i in 0..resolution {
+            let theta = step_v * i as f32;
+            let pos: Vector2<f32> = theta.sin_cos().into();
+            let pos = pos * radius as f32 + position;
+            vertices.push(pos.to_vertex(self.surface_size, color));
+        }
+
+        for i in 0..resolution {
+            let current = i + 1;
+            let next = ((i + 1) % resolution) + 1;
+            indices.extend_from_slice(&[0, current as u32, next as u32]);
+        }
+
+        self.render_primitive(
+            render_pass, 
+            PrimitiveTopology::TriangleList, 
+            &vertices, 
+            &indices
+        );
     }
 
     pub(crate) fn render_cubic_curve (
