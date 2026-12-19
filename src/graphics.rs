@@ -31,7 +31,7 @@ use std::fmt::Debug;
 use std::sync::Arc;
 
 use log::warn;
-use crate::math::sample_cubic_curve;
+use crate::math::{sample_cubic_curve, sample_quadratic_curve};
 use wgpu::util::{BufferInitDescriptor, DeviceExt};
 
 use wgpu::{
@@ -65,6 +65,11 @@ use crate::color::Color;
 
 pub(crate) enum DrawCommand {
     Clear(Color),
+    QuadraticCurve { 
+        points: [Vector2<f32>; 3],
+        resolution: usize,
+        color: Color
+    },
     CubicCurve { 
         points: [Vector2<f32>; 4],
         resolution: usize,
@@ -125,6 +130,14 @@ impl DrawCommand {
             } => { 
                 gfx.render_circle(render_pass, *position, *radius, *resolution, *color); 
             },
+
+            DrawCommand::QuadraticCurve { 
+                points, 
+                resolution, 
+                color 
+            } => {
+                gfx.render_quadratic_curve(render_pass, points, *color, *resolution);
+            }
             
             DrawCommand::Rect {
                 position,
@@ -307,6 +320,36 @@ impl GraphicsSubsytem {
         );
     }
 
+    pub(crate) fn render_quadratic_curve (
+        &mut self,
+        render_pass: &mut RenderPass,
+        points: &[Vector2<f32>; 3],
+        color: Color,
+        segments: usize
+    ) {
+        let (p0, p1, p2) = (
+            points[0],
+            points[1],
+            points[2]
+        );
+
+        let n = segments;
+        let mut point_list = vec![];
+
+        for i in 0..n {
+            let t0: f32 = i as f32 / n as f32;
+            let t1: f32 = (i as f32 + 1 as f32) / n as f32;
+
+            let vec1 = sample_quadratic_curve(p0, p1, p2, t0);
+            let vec2 = sample_quadratic_curve(p0, p1, p2, t1);
+            point_list.push(vec1);
+            point_list.push(vec2);
+        }
+
+        let v = point_list.iter().map(|v| v.to_vertex(self.surface_size, color)).collect::<Vec<Vertex>>();
+        self.render_primitive(render_pass, PrimitiveTopology::LineList, &v, &vec![]);
+    }
+
     pub(crate) fn render_cubic_curve (
         &mut self, 
         points: &[Vector2<f32>; 4],
@@ -334,7 +377,7 @@ impl GraphicsSubsytem {
             point_list.push(vec2);
         }
 
-        let v = point_list.iter().map(|v| vtx!(v.x, v.y, color)).collect::<Vec<Vertex>>();
+        let v = point_list.iter().map(|v| v.to_vertex(self.surface_size, color)).collect::<Vec<Vertex>>();
         self.render_primitive(render_pass, PrimitiveTopology::LineList, &v, &vec![]);
     }
 }
