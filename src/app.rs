@@ -54,7 +54,6 @@ pub trait ApplicationHandler {
     fn init(&mut self, ctx: &mut ApplicationContext);
     fn update(&mut self, ctx: &mut ApplicationContext);
     fn draw(&mut self, ctx: &mut ApplicationContext);
-    
     #[allow(unused)]
     fn input(&mut self, ctx: &mut ApplicationContext) {}
 }
@@ -342,18 +341,36 @@ impl ApplicationContext {
         color: Color
     ) {
         if resolution == 0 { return; }
-        let size = self.surface_size();
-        let (w, h) = (size.x, size.y);
-
-        let p0 : Vector2<f32> = screen_to_clip(w, h, p0.x as i32, p0.y as i32).into();
-        let p1 : Vector2<f32> = screen_to_clip(w, h, p1.x as i32, p1.y as i32).into();
-        let p2 : Vector2<f32> = screen_to_clip(w, h, p2.x as i32, p2.y as i32).into();
-        let p3 : Vector2<f32> = screen_to_clip(w, h, p3.x as i32, p3.y as i32).into();
 
         self.gfx.draw_commands.push(CubicCurve { 
             points: [p0, p1, p2, p3], 
             color,
             resolution 
+        });
+    }
+
+    /// Sends a draw command to the graphics subsystem to draw a quadratic curve.
+    ///
+    /// - `p0` (start)
+    /// - `p1` (control point)
+    /// - `p2` (end)
+    /// 
+    /// `resolution` specifies how many line segments are used to drawn the curve.
+    /// 
+    /// if the `resolution` is 0, the function returns early.
+    pub fn draw_quadratic_curve (
+        &mut self,
+        p0: Vector2<f32>,
+        p1: Vector2<f32>,
+        p2: Vector2<f32>,
+        resolution: usize,
+        color: Color
+    ) {
+        if resolution == 0 { return; }
+        self.gfx.draw_commands.push(DrawCommand::QuadraticCurve { 
+            points: [p0, p1, p2], 
+            resolution, 
+            color 
         });
     }
 

@@ -80,3 +80,14 @@ pub fn sample_cubic_curve<T: Float> (
     let e = b.lerp(c, t);
     d.lerp(e, t)
 }
+
+pub fn sample_quadratic_curve<T: Float> (
+    p0: Vector2<T>, 
+    p1: Vector2<T>,
+    p2: Vector2<T>,
+    t: T
+) -> Vector2<T> {
+    let a = p0.lerp(p1, t);
+    let b = p1.lerp(p2, t);
+    a.lerp(b, t)
+}
