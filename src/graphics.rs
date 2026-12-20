@@ -55,10 +55,9 @@ use wgpu::{
 
 use winit::dpi::PhysicalSize;
 use winit::window::Window;
-use crate::types::vector::{Vector2, Vector2I};
-use crate::types::vertex::Vertex;
-use crate::vtx;
-use crate::types::color::Color;
+use crate::types::{Vector2, Vector2I};
+use crate::types::Vertex;
+use crate::types::Color;
 
 
 #[derive(Debug, Clone)]
