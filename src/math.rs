@@ -26,7 +26,7 @@
 /*\--------------------------------------------------------------------------\*/
 
 
-use crate::{generic::Float, vector::Vector2};
+use crate::{types::generic::Float, types::vector::Vector2};
 
 pub fn screen_to_clip(w: u32, h: u32, x: i32, y: i32) -> (f32, f32) {
     let clip_x = remap(0.0, w as f32, -1.0, 1.0, x as f32);

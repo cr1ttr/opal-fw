@@ -28,7 +28,7 @@
 use bytemuck::{Pod, Zeroable};
 use wgpu::VertexFormat;
 
-use crate::vector::Vector2;
+use crate::types::vector::Vector2;
 
 
 #[repr(C)]
@@ -71,6 +71,6 @@ impl From<Vector2<f32>> for Vertex {
     fn from(value: Vector2<f32>) -> Self {
         Vertex { 
             position: [value.x, value.y, 0.0], 
-            color: crate::color::Color::WHITE.into() }
+            color: crate::types::color::Color::WHITE.into() }
     }
 }

@@ -38,16 +38,14 @@
 pub mod math;
 pub mod graphics;
 pub mod app;
-pub mod vertex;
-pub mod vector;
-pub mod color;
-pub mod generic;
 pub mod prelude;
+pub mod types;
+
 
 #[macro_export]
 macro_rules! vtx {
     ($x:expr, $y:expr, $color:expr) => {       
-        $crate::vertex::Vertex::new(
+        $crate::types::vertex::Vertex::new(
             [$x, $y, 0.0], 
             $color.into()
         )

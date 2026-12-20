@@ -26,6 +26,6 @@
 /*\--------------------------------------------------------------------------\*/
 
 pub use crate::app::{ApplicationHandler, ApplicationContext};
-pub use crate::vector::{Vector2, Vector2I};
+pub use crate::types::{Vector2, Vector2I};
 pub use crate::vtx;
-pub use crate::color::Color;
+pub use crate::types::Color;

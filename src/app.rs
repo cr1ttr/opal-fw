@@ -28,25 +28,47 @@
 use std::sync::Arc;
 
 use wgpu::{
-    Adapter, Device, DeviceDescriptor, FeaturesWGPU, Instance, InstanceDescriptor, LoadOp, Operations, PrimitiveTopology, Queue, RenderPassColorAttachment, RequestAdapterOptions, StoreOp, Surface, SurfaceConfiguration, SurfaceTexture, TextureViewDescriptor
+    Adapter, 
+    Device, 
+    DeviceDescriptor, 
+    FeaturesWGPU, 
+    Instance, 
+    InstanceDescriptor, 
+    LoadOp, 
+    Operations, 
+    PrimitiveTopology, 
+    Queue, 
+    RenderPassColorAttachment, 
+    RequestAdapterOptions, 
+    StoreOp, 
+    Surface, 
+    SurfaceConfiguration, 
+    SurfaceTexture, 
+    TextureViewDescriptor
 };
 
 use winit::{
-    dpi::PhysicalSize, event::{ElementState, MouseButton, WindowEvent}, event_loop::EventLoop, window::{
+    dpi::PhysicalSize, 
+    event::{
+        ElementState, 
+        MouseButton, 
+        WindowEvent
+    }, 
+    event_loop::EventLoop, 
+    window::{
         Window, 
         WindowAttributes
     }
 };
 
 use crate::{
-    color::Color, graphics::{
+    types::color::Color, graphics::{
         DrawCommand::{self, CubicCurve}, 
         GraphicsSubsytem, 
         SurfaceInfo
-    }, math::{
-        remap, 
-        screen_to_clip
-    }, vector::{Vector2, Vector2I}, 
+    }, 
+    math::remap, 
+    types::vector::{Vector2, Vector2I}, 
 };
 
 /// The entry point for all things `opal_fw`.
