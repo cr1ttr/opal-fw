@@ -26,10 +26,10 @@
 /*\--------------------------------------------------------------------------\*/
 
 use std::ops::{Add, Mul, Sub};
-use crate::color::Color;
-use crate::generic::{Float, Integer};
+use crate::types::color::Color;
+use crate::types::generic::{Float, Integer};
 use crate::math::{lerp, screen_to_clip};
-use crate::vertex::Vertex;
+use crate::types::vertex::Vertex;
 use crate::vtx;
 
 macro_rules! vector2_impl {

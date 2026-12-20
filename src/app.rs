@@ -39,14 +39,14 @@ use winit::{
 };
 
 use crate::{
-    color::Color, graphics::{
+    types::color::Color, graphics::{
         DrawCommand::{self, CubicCurve}, 
         GraphicsSubsytem, 
         SurfaceInfo
     }, math::{
         remap, 
         screen_to_clip
-    }, vector::{Vector2, Vector2I}, 
+    }, types::vector::{Vector2, Vector2I}, 
 };
 
 /// The entry point for all things `opal_fw`.
