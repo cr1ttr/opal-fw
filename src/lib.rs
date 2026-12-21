@@ -35,6 +35,9 @@
 //!
 //! </div>
 
+#![warn(missing_docs)]
+
+pub mod asset;
 pub mod math;
 pub mod graphics;
 pub mod app;
