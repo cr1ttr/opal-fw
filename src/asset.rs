@@ -25,11 +25,66 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+//! A module for facilitating the loading, saving, and creation of [`asset`]s.
+//! 
+//! Opal considers files that can be loaded or saved from memory as an [`asset`].
+//! 
+//! # Examples
+//! 
+//! A non-comprehensive list of [`asset`] types:
+//! 
+//! - Audio Sources
+//! - Meshes
+//! - Textures
+//! - Fonts
+//! - Configuration Files
+//! 
+//! # Note 
+//! 
+//! Opal's asset support currently is quite poor.
+//! 
+//! It's recommended you implement [`AssetLoader`] and [`Asset`] for any supporting [`asset`] types you may currently need.
+
 pub mod font;
 
-trait AssetLoader {
+/// A trait for implementing your own asset loader.
+/// 
+/// Useful for extending holes in the API.
+/// 
+/// This trait, in combination with the [`Asset`] marker trait will give you an escape hatch to use `Opal` in the way that *you* want.
+/// As well as, ways that I simply haven't gotten to yet.
+pub trait AssetLoader {
+    /// An associated type that describes the resulting output, this should be your consuming [`Asset`] type.
     type Output;
+    /// An associated error type, if you do not want to implement an error you can simply implement this using a unit type like so: 
+    /// `type Error = ();`
     type Error;
 
+    /// The primary way to load an asset.
+    /// 
+    /// Accepts any type that can be used as a [`str`] reference, this makes the API surface a lot smoother.
+    /// To actually make use of `path`, you should do `let path = path.as_ref();` at the start of this function. 
+    /// 
+    /// On success this returns [`Self::Output`], on failure, [`Self::Error`].
     fn load(path: impl AsRef<str>) -> Result<Self::Output, Self::Error>; 
 }
+
+/// A simple marker trait that signifies that a type is to be treated as an Opal [`Asset`]
+/// 
+/// # Note
+/// 
+/// It may be necessary to introduce custom assets into `Opal`
+/// 
+/// It's important that any custom types that would like to be registered as Asset implement this trait,
+/// otherwise they will not be fully usable.
+/// 
+/// # Examples 
+/// ```
+/// // A custom asset for '.bsp' files.
+/// pub struct Bsp {
+///     // ...
+/// }
+/// 
+/// impl Asset for Bsp {}
+/// ```
+pub trait Asset {}
