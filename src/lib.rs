@@ -40,7 +40,7 @@ pub mod graphics;
 pub mod app;
 pub mod prelude;
 pub mod types;
-
+pub mod utils;
 
 #[macro_export]
 macro_rules! vtx {
