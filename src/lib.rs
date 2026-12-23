@@ -45,6 +45,20 @@ pub mod prelude;
 pub mod types;
 pub mod utils;
 
+/// A simple helper macro for constructing a vertex.
+/// 
+/// # Note
+/// 
+/// This expects normalized device coordinates (-1.0 - 1.0) for it's positions and normalized rgb for color.
+/// 
+/// Values that fall outside this range may not render correctly.
+/// 
+/// # Example
+/// 
+/// ```
+/// vtx!(0.0, 0.0, Color::WHITE); // creates a white vertex with no depth in the center of the screen.
+/// vtx!(0.0, 0.0, 1.0, [1.0, 1.0, 1.0]); // creates a white vertex with depth in the center of the screen.
+/// ```
 #[macro_export]
 macro_rules! vtx {
     ($x:expr, $y:expr, $color:expr) => {       
@@ -53,8 +67,11 @@ macro_rules! vtx {
             $color.into()
         )
     };
+
+    ($x:expr, $y:expr, $z:expr, $color:expr) => {       
+        $crate::types::vertex::Vertex::new(
+            [$x, $y, $z], 
+            $color.into()
+        )
+    };
 }
-
-
-
-
