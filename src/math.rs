@@ -25,7 +25,7 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
-///! An extended math module for operations not supported by the standard library.
+//! An extended math module for operations not supported by the standard library.
 
 use crate::{types::generic::Float, types::vector::Vector2};
 
