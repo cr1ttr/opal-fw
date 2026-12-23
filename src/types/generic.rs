@@ -25,11 +25,19 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+//! A module for generic types.
+//! 
+//! # Notes
+//! 
+//! This API does not make use of `num_traits`, despite it's similarities.
+//! Opal may move to `num_traits` later if needed, however currently I wanted something simple, and to learn how crates like `num_traits` work. 
+
 use std::ops::{Add, Div, Mul, Sub};
 
 /// A generic float marker trait meant for describing the minimal functionality
 /// of an float.
-
+/// 
+/// Can be used to create functions or store fields that allow different float precisions.
 pub trait Float:
     Sized 
     + Copy
@@ -38,17 +46,27 @@ pub trait Float:
     + Sub<Output = Self> 
     + Div<Output = Self>
 {
+    /// Provides the float representation of the numeric constant `1.0`.
     fn one() -> Self;
+    /// Provides the float representation of the numeric constant `0.0`.
     fn zero() -> Self;
+    /// Provides the float representation of the numeric constant of `PI`.
     fn pi() -> Self;
+    /// Provides the float representation of the numeric constant of `TAU`.
     fn tau() -> Self;
+    /// Creates an equivalent version of `T` from [`f64`], useful for infallible constants or conversion in math operations.
     fn from_f64(value: f64) -> Self;
 }
 
 /// A generic integer marker trait meant for describing the minimal functionality
 /// of an integer.
-/// This type is not implemented for [`u128`] because [`i128`] cannot describe the upper half.
-
+///
+/// Can be used to create functions or store fields that allow different integer sizes.
+/// 
+/// # Notes
+/// 
+/// Currently, since the API does not support [`Integer::from_i128`] for [`u128`], I would avoid generics that rely on 
+/// converting or using [`u128`].
 pub trait Integer:
     Sized
     + Copy
@@ -57,8 +75,14 @@ pub trait Integer:
     + Sub<Output = Self>
     + Div<Output = Self>
 {   
+    /// Provides the float representation of the numeric constant `1`.
     fn one() -> Self;
+    /// Provides the float representation of the numeric constant `0`.
     fn zero() -> Self;
+    /// Creates an equivalent version of `T` from [`i128`], useful for infallible constants or conversion in math operations.
+    ///
+    /// This type is not implemented for [`u128`] because [`i128`] cannot describe the upper half of it's values,
+    /// which would introduce fallibility.
     fn from_i128(value: i128) -> Self;
 }
 
