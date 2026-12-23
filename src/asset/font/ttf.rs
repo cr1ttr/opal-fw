@@ -25,6 +25,16 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+//! A module for loading and handling the [`TrueType`](https://en.wikipedia.org/wiki/TrueType) file format.
+//!
+//! # Note
+//! Opal implements it's own loading for this file, not because another library couldn't do it better, but because I wanted
+//! to explore font-rendering.
+//! 
+//! If you want something that is more efficient, opal does not support other backends directly, but you can `BYOC` (Bring Your Own Crate).
+//! [`crate::asset::Asset`] and [`crate::asset::AssetLoader`] but give you the escape hatch needed to load your own assets.
+
+// ignore this for now.
 #![allow(unused)]
 
 use std::fs::File;
