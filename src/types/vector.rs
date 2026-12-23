@@ -131,3 +131,68 @@ impl Vector2<f32> {
         vtx!(x, y, color)
     }
 }
+
+
+impl<T: Float> Vector2<T> {
+    /// Equivalent to `Vector2::new(1.0, 1.0)`.
+    pub fn one() -> Self {
+        Self { x: T::from_f64(1.0), y: T::from_f64(1.0) }
+    }
+
+    /// Equivalent to `Vector2::new(0.0, 0.0)`.
+    pub fn zero() -> Self {
+        Self { x: T::from_f64(0.0), y: T::from_f64(0.0) }
+    }
+
+    /// Equivalent to `Vector2::new(0.0, -1.0)`.
+    pub fn up() -> Self {
+        Self { x: T::from_f64(0.0), y: T::from_f64(-1.0) }
+    }
+
+    /// Equivalent to `Vector2::new(0.0, 1.0)`.
+    pub fn down() -> Self {
+        Self { x: T::from_f64(0.0), y: T::from_f64(1.0) }
+    }
+
+    /// Equivalent to `Vector2::new(-1.0, 0.0)`.
+    pub fn left() -> Self {
+        Self { x: T::from_f64(-1.0), y: T::from_f64(0.0) }
+    }
+
+    /// Equivalent to `Vector2::new(1.0, 0.0)`.
+    pub fn right() -> Self {
+        Self { x: T::from_f64(1.0), y: T::from_f64(0.0) }
+    }
+}
+
+impl<T: Integer> Vector2I<T> {
+    /// Equivalent to `Vector2I::new(1, 1)`.
+    pub fn one() -> Self {
+        Self { x: T::from_i128(1), y: T::from_i128(1) }
+    }
+
+    /// Equivalent to `Vector2I::new(0, 0)`.
+    pub fn zero() -> Self {
+        Self { x: T::from_i128(0), y: T::from_i128(0) }
+    }
+
+    /// Equivalent to `Vector2I::new(0, -1)`.
+    pub fn up() -> Self {
+        Self { x: T::from_i128(0), y: T::from_i128(-1) }
+    }
+
+    /// Equivalent to `Vector2I::new(0, 1)`.
+    pub fn down() -> Self {
+        Self { x: T::from_i128(0), y: T::from_i128(1) }
+    }
+
+    /// Equivalent to `Vector2I::new(-1, 0)`.
+    pub fn left() -> Self {
+        Self { x: T::from_i128(-1), y: T::from_i128(0) }
+    }
+
+    /// Equivalent to `Vector2I::new(0, 1)`.
+    pub fn right() -> Self {
+        Self { x: T::from_i128(0), y: T::from_i128(1) }
+    }
+}
