@@ -25,6 +25,8 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+//! This module defines the application life cycle.
+
 use std::sync::Arc;
 
 use wgpu::{
@@ -71,12 +73,56 @@ use crate::{
     types::vector::{Vector2, Vector2I}, 
 };
 
-/// The entry point for all things `opal_fw`.
+/// The entry point and application life-cycle hooks for opal.
+/// 
+/// Passes a mutable [`ApplicationContext`] through each of its functions.
+/// This is what gives you easy access to the opal API.
+/// 
+/// Your app data is accessed through `self`, while working with opal is accessed through the [`ApplicationContext`].
+/// 
+/// # Examples 
+/// 
+/// ```
+/// struct App {
+///     player_velocity: Vector2
+/// }
+/// 
+/// impl ApplicationHandler for App {
+///     fn init(&mut self, ctx: &mut ApplicationContext) {
+///         self.player_velocity = Vector2::new(10.0, 0.0) // initially sets the player velocity to move right
+///         ctx.set_title("Infinite Runner") // sets the window title
+///     }
+///     
+///     fn update(&mut self, ctx: &mut ApplicationContext) {}
+///     fn draw(&mut self, ctx: &mut ApplicationContext) {}
+/// }
+/// ```
 pub trait ApplicationHandler {
+    /// The initialization callback, this is called when the application is initialized.
+    /// 
+    /// Initialize application data or opal behavior here.
+    /// 
+    /// # Note
+    /// Due to current application lifecycle quirks, some things may not properly work in this function.
     fn init(&mut self, ctx: &mut ApplicationContext);
+    
+    /// The update callback, currently this is called whenever a redraw is requested.
+    /// Currently there is no way to set fps, it is set to poll and tied to your monitor's refresh rate.
+    /// 
+    /// In the future, this will likely operate in a different manner.
     fn update(&mut self, ctx: &mut ApplicationContext);
+
+    /// The update callback, whenever a redraw is request.
+    /// Currently there is no way to set fps, it is set to poll and tied to your monitor's refresh rate.
+    /// 
+    /// In the future this will likely operate in a diferent manner.
     fn draw(&mut self, ctx: &mut ApplicationContext);
-    #[allow(unused)]
+    
+    /// An input callback, this is planned to be called whenever an input event is received.
+    /// 
+    /// # Note
+    /// 
+    /// This callback is currently unimplemented and never actually called in the application lifecycle.
     fn input(&mut self, ctx: &mut ApplicationContext) {}
 }
 
@@ -151,21 +197,32 @@ impl<'a, T: ApplicationHandler> winit::application::ApplicationHandler for Appli
     }
 }
 
-/// Contains everything necessary to create applications with Opal.
+/// Contains everything necessary to create applications with opal.
 pub struct ApplicationContext {
+    /// Gives you the handle to the window, currently only useful if opal doesn't allow you to do something that you know `wgpu` supports.
     pub window: Arc<Window>,
     pub(crate) device: Arc<Device>,
     pub(crate) queue: Queue,
-    pub gfx: GraphicsSubsytem,
+    pub(crate) gfx: GraphicsSubsytem,
     pub(crate) surface_info: SurfaceInfo,
+    /// This is the amount of drawn frames since the start of the application.
+    /// A very primitive timer, useful in combination with interpolation functions in [`crate::math`] and modulo.
     pub frame_count: u128,
+    /// Access to mouse state. 
     pub mouse: Mouse
 }
 
+/// A struct that defines the last mouse state this frame.
+/// 
+/// Unfortunately the way opal has this set up currently, you may not be able to receive seperate or multiple mouse events within the same frame.
 pub struct Mouse {
+    /// The position of the mouse.
     pub position: Vector2<f64>,
+    /// If a mouse button was pressed on this frame.
     pub pressed: bool,
+    /// If a mouse button was released on this frame.
     pub released: bool,
+    /// Which button emit the event.
     pub button: Option<MouseButton>
 }
 
@@ -192,7 +249,7 @@ impl ApplicationContext {
         Instance::new(desc)
     }
 
-    pub async fn new(window: Arc<Window>) -> Self {
+    pub(crate) async fn new(window: Arc<Window>) -> Self {
         let instance = Self::create_instance();
         let adapter = Self::get_adapter(&instance).await;
         let surface_info = SurfaceInfo::new(&instance, window.clone(), &adapter);
@@ -211,18 +268,21 @@ impl ApplicationContext {
         }
     } 
 
+    /// Requests the window to be resized, this is the inner size of the window (excluding the title and borders).
     pub fn resize_window(&mut self, size: Vector2I<u32>) {
         let _ = self.window.request_inner_size(PhysicalSize::new(size.x, size.y));
     }
 
-    pub fn get_surface(&self) -> &Surface<'static> {
+    pub(crate) fn get_surface(&self) -> &Surface<'static> {
         &self.surface_info.surface
     }
 
-    pub fn get_surface_config(&self) -> &SurfaceConfiguration {
+    pub(crate) fn get_surface_config(&self) -> &SurfaceConfiguration {
         &self.surface_info.config
     }
 
+    /// Resizes the inner surface, not to be confused with window size.
+    /// In other applications this is called the 'viewport'.
     pub fn resize_surface(&mut self, width: u32, height: u32) {
         self.surface_info.config.width = width;
         self.surface_info.config.height = height;
@@ -230,14 +290,15 @@ impl ApplicationContext {
         self.gfx.surface_size = Vector2I::new(width, height);
     }
 
+    /// Sets the title of the window.
     pub fn set_title(&mut self, title: &str) {
         self.window.set_title(title);
     }
 
+    /// Allows/Disallows window resizability.
     pub fn set_resizeable(&mut self, resizable: bool) {
         self.window.set_resizable(resizable);
     }
-
 
     fn finish_frame(&mut self) {
 
@@ -288,42 +349,151 @@ impl ApplicationContext {
 
     // Pixel Draw Operations
 
+    /// Draws a singular pixel at a point with a given color.
+    /// 
+    /// # Notes
+    /// 
+    /// Points are expected to be in screen space.
+    /// 
+    /// If you want to draw multiple pixels, use [`ApplicationContext::draw_pixel_list`] instead.
     pub fn draw_pixel(&mut self, point: Vector2<f32>, color: Color) {
         self.draw_primitive(PrimitiveTopology::PointList, &vec![point], &vec![], color);
     }
 
+    /// Draws a pixel at each point in the collection with a given color.
+    /// 
+    /// # Notes
+    /// 
+    /// Points are expected to be in screen space.
     pub fn draw_pixel_list(&mut self, points: &Vec<Vector2<f32>>, color: Color) {
         self.draw_primitive(PrimitiveTopology::PointList, points, &vec![], color);
     }
 
     // Line Draw Operations
 
+    /// Draws a line with a start and end point with a given color.
+    /// 
+    /// # Notes
+    /// 
+    /// Points are expected to be in screen space.
+    /// 
+    /// If you want to draw multiple lines, use: 
+    /// - [`ApplicationContext::draw_line_list`] 
+    /// - [`ApplicationContext::draw_line_list_indexed`] 
+    /// - [`ApplicationContext::draw_line_strip`] 
     pub fn draw_line(&mut self, points: &[Vector2<f32>; 2], color: Color) {
         self.draw_primitive(PrimitiveTopology::LineList, &points.to_vec(), &vec![], color);
     }
 
-    pub fn draw_line_list(&mut self, points: &[Vector2<f32>; 2], color: Color) {
+    /// Draws a list of lines with a given color.
+    /// 
+    /// # Notes
+    /// 
+    /// Points are expected to be in screen space.
+    ///
+    /// If you want to control indices, use [`ApplicationContext::draw_line_list_indexed`]
+    pub fn draw_line_list(&mut self, points: &Vec<Vector2<f32>>, color: Color) {
+        self.draw_primitive(PrimitiveTopology::LineList, &points.to_vec(), &vec![], color);
+    }
+
+    /// Draws a strip of lines with a given color.
+    /// 
+    /// # Notes
+    /// 
+    /// Vertices `[0, 1, 2]` will be drawn into lines `[0, 1]` and `[0, 2]`
+    /// 
+    /// Points are expected to be in screen space.
+    /// 
+    /// If you want to control indices, use [`ApplicationContext::draw_line_list_indexed`]
+    pub fn draw_line_strip(&mut self, points: &Vec<Vector2<f32>>, color: Color) {
         self.draw_primitive(PrimitiveTopology::LineStrip, &points.to_vec(), &vec![], color);
     }
 
+    /// Draws a line list with indices with a given color, to instruct the GPU on which vertices to connect.
+    /// 
+    /// # Notes
+    /// 
+    /// Vertices `[0, 1, 2, 3]` with indices `[0, 1, 0, 2, 0, 3]` results in the following lines:
+    /// `[0, 1]`, `[0, 2]`, `[0, 3]`.
+    /// 
+    /// Points are expected to be in screen space.
+    pub fn draw_line_list_indexed(&mut self, points: &Vec<Vector2<f32>>, indices: &Vec<[u32; 2]>, color: Color) {
+        self.draw_primitive(PrimitiveTopology::LineList, &points.to_vec(), &indices.concat(), color);
+    }
+
+    
+    // Triangle Draw Operations
+
+    /// Draws a triangle with a given color.
+    /// 
+    /// # Notes
+    /// 
+    /// Points are expected to be in screen space.
+    /// 
+    /// If you want to draw multiple triangles, use: 
+    /// - [`ApplicationContext::draw_triangle_list`] 
+    /// - [`ApplicationContext::draw_triangle_list_indexed`] 
+    /// - [`ApplicationContext::draw_triangle_strip`] 
     pub fn draw_triangle(&mut self, points: &[Vector2<f32>; 3], color: Color) {
         self.draw_primitive(PrimitiveTopology::TriangleList, &points.to_vec(), &vec![], color);
     }
 
-    // Triangle Draw Operations
-
+    /// Draws a strip of triangles with a given color.
+    /// 
+    /// # Notes
+    /// 
+    /// This is also known as a 'triangle fan'.
+    /// 
+    /// Vertices `[0, 1, 2, 3]` will be drawn into triangles `[0, 1, 2]` and `[1, 2, 3]`
+    /// 
+    /// Points are expected to be in screen space.
+    /// 
+    /// If you want to control indices, use [`ApplicationContext::draw_line_list_indexed`]
     pub fn draw_triangle_strip(&mut self, points: &Vec<Vector2<f32>>, color: Color) {
         self.draw_primitive(PrimitiveTopology::TriangleStrip, &points, &vec![], color);
     }
 
+    /// Draws a list of triangles with a given color.
+    /// 
+    /// # Notes
+    /// 
+    /// Points are expected to be in screen space.
+    /// 
+    /// If you want to control indices, use [`ApplicationContext::draw_line_list_indexed`]
     pub fn draw_triangle_list(&mut self, points: &Vec<[Vector2<f32>; 3]>, color: Color) {
         self.draw_primitive(PrimitiveTopology::LineList, &points.concat(), &vec![], color);
     }
 
+    /// Draws a triangle list with indices with a given color, to instruct the GPU on which vertices to connect.
+    /// 
+    /// # Notes
+    /// 
+    /// Vertices `[0, 1, 2, 3]` with indices `[0, 1, 2, 3, 0, 1]` results in the following triangles:
+    /// `[0, 1, 2]`, `[3, 0, 1]`.
+    /// 
+    /// Points are expected to be in screen space.
     pub fn draw_triangle_list_indexed(&mut self, points: &Vec<Vector2<f32>>, indices: &Vec<[u32; 3]>, color: Color) {
         self.draw_primitive(PrimitiveTopology::TriangleStrip, &points, &indices.concat(), color);
     }
 
+    /// Draws a filled circle at a point with a given radius, resolution and color.
+    /// 
+    /// The resolution defines how many outer points are used to create the circle.
+    /// 
+    /// By consequence of rotational symmetry, this function can be used to create various n-gons:
+    ///
+    /// - Triangles (Resolution: 3) 
+    /// - Diamonds  (Resolution: 4)
+    /// - Pentagons (Resolution: 5)
+    /// - Hexagons  (Resolution: 6)
+    /// - Heptagons (Resolution: 7)
+    /// - Octagons  (Resolution: 8)
+    /// 
+    /// The higher the resolution, the more clean the edges become, if you don't know what resolution to use, I recommend `16-32`.
+    /// This size will depend on your viewport resolution and how big the circle is.
+    /// 
+    /// # Note
+    /// Currently there is no way to draw an unfilled circle.
     pub fn draw_circle (
         &mut self, 
         position: Vector2<f32>, 
@@ -334,6 +504,13 @@ impl ApplicationContext {
         self.gfx.draw_commands.push(DrawCommand::Circle { position, radius, color, resolution: resolution } );
     }
 
+    /// Draws a rectangle at a position, to a current size from the rectangle's bottom corner. 
+    /// 
+    /// # Notes
+    /// 
+    /// Currently there is no way to draw an unfilled rect.
+    /// 
+    /// Position is expected to be in screen coordinates.
     pub fn draw_rect (
         &mut self,
         position: Vector2<f32>,
@@ -352,7 +529,9 @@ impl ApplicationContext {
     /// 
     /// `resolution` specifies how many line segments are used to drawn the curve.
     /// 
-    /// if the `resolution` is 0, the function returns early.
+    /// If the `resolution` is 0, the function returns early.
+    /// 
+    /// This expects screen coordinates for it's points.
     pub fn draw_cubic_curve (
         &mut self,  
         p0: Vector2<f32>,
@@ -380,6 +559,8 @@ impl ApplicationContext {
     /// `resolution` specifies how many line segments are used to drawn the curve.
     /// 
     /// if the `resolution` is 0, the function returns early.
+    /// 
+    /// Expects screen position for it's points.
     pub fn draw_quadratic_curve (
         &mut self,
         p0: Vector2<f32>,
@@ -402,6 +583,8 @@ impl ApplicationContext {
     /// 
     /// If points has a length of 0, the function returns early.
     /// If indices has a length of 0, the function continues as normal and simply does not use the index buffer.
+    /// 
+    /// Expects screen coordinates for it's points.
     pub fn draw_primitive (
         &mut self, 
         kind: PrimitiveTopology,
@@ -420,16 +603,26 @@ impl ApplicationContext {
         });
     }
 
+    /// Returns the inner window size (excluding borders and title).
     pub fn window_size(&self) -> Vector2I<u32> {
         let size = self.window.inner_size();
         Vector2I::new(size.width, size.height)
     }
-
+    
+    /// Returns the inner surface size, not to be confused with [`ApplicationContext::window_size`].
+    /// This is also sometimes referred to as the viewport.
     pub fn surface_size(&self) -> Vector2I<u32> {
         let w = self.surface_info.config.width;
         let h = self.surface_info.config.height;
         Vector2I::new(w, h)
     } 
+
+    /// Clears the screen with a given color.
+    pub fn cls(&mut self, color: Color) {
+        // don't bother handling any other draws because clear screen will just overwrite
+        self.gfx.draw_commands.clear();
+        self.gfx.draw_commands.push(DrawCommand::Clear(color));
+    }
 
     fn create_surface_texture(&self) -> Option<SurfaceTexture> {
         match self.surface_info.surface.get_current_texture() {

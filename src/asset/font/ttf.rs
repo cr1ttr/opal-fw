@@ -25,24 +25,40 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+//! A module for loading and handling the [`TrueType`](https://en.wikipedia.org/wiki/TrueType) file format.
+//!
+//! # Note
+//! Opal implements it's own loading for this file, not because another library couldn't do it better, but because I wanted
+//! to explore font-rendering.
+//! 
+//! If you want something that is more efficient, opal does not support other backends directly, but you can `BYOC` (Bring Your Own Crate).
+//! [`crate::asset::Asset`] and [`crate::asset::AssetLoader`] but give you the escape hatch needed to load your own assets.
+
+// ignore this for now.
 #![allow(unused)]
 
 use std::fs::File;
 
 use thiserror::Error;
 
-use crate::{asset::AssetLoader, utils::scanner::{Scanner, ScannerError}};
+use crate::{asset::{Asset, AssetLoader, font::Font}, utils::scanner::{Scanner, ScannerError}};
 
 /// The structure for defining a TrueType font file.
 pub struct Ttf {
 
 }
 
+impl Asset for Ttf {}
+impl Font for Ttf {}
+
+/// An error that occurred while loading the TrueType font file format.
 #[derive(Debug, Error)]
 pub enum TtfLoadError {
+    /// An error constructed from [`ScannerError`].
     #[error("scanner error: {0}")]
     ScannerError(#[from] ScannerError),
 
+    /// An error constructed from [`std::io::Error`].
     #[error("io error: {0}")]
     IoError(#[from] std::io::Error)
 }

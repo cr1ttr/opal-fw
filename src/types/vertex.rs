@@ -25,20 +25,28 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+//! A module for describing and creating vertices meant to be used with the GPU.
+
 use bytemuck::{Pod, Zeroable};
 use wgpu::VertexFormat;
 
 use crate::types::vector::Vector2;
 
-
+/// A light vertex struct for describing vertices to be used on the GPU.
+/// 
+/// All positions and colors must be in normalized device coordinates (-1.0, 1.0).
+/// Values outside of this range will likely not render, or render incorrectly.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable, Default)]
 pub struct Vertex {
+    /// Describes the position of the vertex in normalized device coordinates.
     pub position: [f32; 3],
+    /// Describes the color of the vertex in normalized rgb.
     pub color: [f32; 3],
 }
 
 impl Vertex {
+    /// Constructs a new vertex from a position and color.
     pub fn new(position: [f32; 3], color: [f32; 3]) -> Self {        
         Self {
             position,
@@ -46,7 +54,7 @@ impl Vertex {
         }
     }
 
-    pub fn desc() -> wgpu::VertexBufferLayout<'static> {
+    pub(crate) fn desc() -> wgpu::VertexBufferLayout<'static> {
         wgpu::VertexBufferLayout {
             array_stride: std::mem::size_of::<Vertex>() as wgpu::BufferAddress,
             step_mode: wgpu::VertexStepMode::Vertex,
