@@ -37,7 +37,7 @@ use crate::{types::generic::Float, types::vector::Vector2};
 /// This uses a non-clamped [`remap`].
 pub fn screen_to_clip(w: u32, h: u32, x: i32, y: i32) -> (f32, f32) {
     let clip_x = remap(0.0, w as f32, -1.0, 1.0, x as f32);
-    let clip_y = remap(0.0, h as f32, -1.0, 1.0, y as f32);
+    let clip_y = remap(0.0, h as f32, 1.0, -1.0, y as f32);
     (clip_x, clip_y)
 }
 
@@ -50,7 +50,7 @@ pub fn screen_to_clip(w: u32, h: u32, x: i32, y: i32) -> (f32, f32) {
 /// This uses a non-clamped [`remap`].
 pub fn clip_to_screen(w: u32, h: u32, cx: f32, cy: f32) -> (i32, i32) {
     let screen_x = remap(-1.0, 1.0, 0.0, w as f32, cx);
-    let screen_y = remap(-1.0, 1.0, 0.0, h as f32, cy);
+    let screen_y = remap(1.0, -1.0, 0.0, h as f32, cy);
     (screen_x as i32, screen_y as i32)
 }
 

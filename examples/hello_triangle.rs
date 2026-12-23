@@ -17,12 +17,13 @@ impl ApplicationHandler for App {
         let (w, h) = (size.x as f32, size.y as f32);
 
         let points = [
-            Vector2::new(0.50 * w, 0.75 * h),
-            Vector2::new(0.25 * w, 0.40 * h),
-            Vector2::new(0.75 * w, 0.40 * h)
+            Vector2::new(0.50 * w, 0.30 * h),
+            Vector2::new(0.25 * w, 0.65 * h),
+            Vector2::new(0.75 * w, 0.65 * h)
         ];
 
         ctx.draw_triangle(&points, Color::WHITE);
+
         ctx.window.request_redraw();
     }
 }

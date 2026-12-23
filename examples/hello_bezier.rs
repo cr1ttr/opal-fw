@@ -16,9 +16,12 @@ impl ApplicationHandler for App {
         let size = ctx.surface_size();
         let (w, h) = (size.x as f32, size.y as f32);
 
+        let mx = ctx.mouse.position.x as f32;
+        let my = ctx.mouse.position.y as f32;
+
         let points = [
             Vector2::new(0.25 * w, 0.25 * h), 
-            Vector2::new(ctx.mouse.position.x as f32, ctx.mouse.position.y as f32), 
+            Vector2::new(mx, my), 
             Vector2::new(0.25 * w, 0.75 * h), 
             Vector2::new(0.75 * w, 0.75 * h),     
         ];
@@ -31,6 +34,8 @@ impl ApplicationHandler for App {
             16,
             Color::WHITE
         );
+
+        ctx.draw_circle(Vector2::new(mx, my), 1, 16, Color::RED);
         
         ctx.window.request_redraw();
     }

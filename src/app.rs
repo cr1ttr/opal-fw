@@ -175,8 +175,8 @@ impl<'a, T: ApplicationHandler> winit::application::ApplicationHandler for Appli
                 let s_size = ctx.surface_size();
                 let w_size = ctx.window_size();
 
-                ctx.mouse.position.x = remap(0.0, w_size.x as f64, 0.0, s_size.y as f64, ctx.mouse.position.x);
-                ctx.mouse.position.y = remap(0.0, w_size.y as f64, s_size.y as f64, 0.0, ctx.mouse.position.y);
+                ctx.mouse.position.x = remap(0.0, w_size.x as f64, 0.0, s_size.x as f64, ctx.mouse.position.x);
+                ctx.mouse.position.y = remap(0.0, w_size.y as f64, 0.0, s_size.y as f64, ctx.mouse.position.y);
             },
             WindowEvent::MouseInput { device_id: _, state, button } => {
                 ctx.mouse.button = Some(button);
