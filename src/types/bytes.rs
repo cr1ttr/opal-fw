@@ -25,27 +25,55 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+//! A module dedicated to dealing with bytes.
+
+/// A trait that describes converting different numerical types from their byte orderings.
 pub trait ByteOrdering {
     // Unsigned Integer Types
+
+    /// Constructs a [`u8`] from bytes using the implemented ordering.
     fn u8_from_bytes(bytes: [u8; std::mem::size_of::<u8>()]) -> u8;
+    /// Constructs a [`u16`] from bytes using the implemented ordering.
     fn u16_from_bytes(bytes: [u8; std::mem::size_of::<u16>()]) -> u16;
+    /// Constructs a [`u32`] from bytes using the implemented ordering.
     fn u32_from_bytes(bytes: [u8; std::mem::size_of::<u32>()]) -> u32;
+    /// Constructs a [`u64`] from bytes using the implemented ordering.
     fn u64_from_bytes(bytes: [u8; std::mem::size_of::<u64>()]) -> u64;
+    /// Constructs a [`u128`] from bytes using the implemented ordering.
     fn u128_from_bytes(bytes: [u8; std::mem::size_of::<u128>()]) -> u128;
+    
     // Signed Integer Types
+
+    /// Constructs a [`i8`] from bytes using the implemented ordering.
     fn i8_from_bytes(bytes: [u8; std::mem::size_of::<i8>()]) -> i8;
+    /// Constructs a [`i16`] from bytes using the implemented ordering.
     fn i16_from_bytes(bytes: [u8; std::mem::size_of::<i16>()]) -> i16;
+    /// Constructs a [`i32`] from bytes using the implemented ordering.
     fn i32_from_bytes(bytes: [u8; std::mem::size_of::<i32>()]) -> i32;
+    /// Constructs a [`i64`] from bytes using the implemented ordering.
     fn i64_from_bytes(bytes: [u8; std::mem::size_of::<i64>()]) -> i64;
+    /// Constructs a [`i128`] from bytes using the implemented ordering.
     fn i128_from_bytes(bytes: [u8; std::mem::size_of::<i128>()]) -> i128;
+    
     // Float Types
+    // Note: No current plans to support `f16` and `f128`.
+    
+    /// Constructs a [`f32`] from bytes using the implemented ordering.
     fn f32_from_bytes(bytes: [u8; std::mem::size_of::<f32>()]) -> f32;
+
+    /// Constructs a [`f64`] from bytes using the implemented ordering.
     fn f64_from_bytes(bytes: [u8; std::mem::size_of::<f64>()]) -> f64;
+    
     // Pointer Types
+
+    /// Constructs a [`isize`] from bytes using the implemented ordering.    
     fn isize_from_bytes(bytes: [u8; std::mem::size_of::<isize>()]) -> isize;
+    
+    /// Constructs a [`usize`] from bytes using the implemented ordering.
     fn usize_from_bytes(bytes: [u8; std::mem::size_of::<usize>()]) -> usize;
 }
 
+/// A marker struct used for describing and converting bytes to their appropriate types from [`LittleEndian`] ordering.
 pub struct LittleEndian;
 impl ByteOrdering for LittleEndian {
     fn u8_from_bytes(bytes: [u8; std::mem::size_of::<u8>()]) -> u8 { u8::from_le_bytes(bytes) }
@@ -64,7 +92,9 @@ impl ByteOrdering for LittleEndian {
     fn usize_from_bytes(bytes: [u8; std::mem::size_of::<usize>()]) -> usize { usize::from_le_bytes(bytes) }
 }
 
+/// A marker struct used for describing and converting bytes to their appropriate types from [`BigEndian`] ordering.
 pub struct BigEndian;
+
 impl ByteOrdering for BigEndian {
     fn u8_from_bytes(bytes: [u8; std::mem::size_of::<u8>()]) -> u8 { u8::from_be_bytes(bytes) }
     fn u16_from_bytes(bytes: [u8; std::mem::size_of::<u16>()]) -> u16 { u16::from_be_bytes(bytes) }
@@ -82,6 +112,7 @@ impl ByteOrdering for BigEndian {
     fn usize_from_bytes(bytes: [u8; std::mem::size_of::<usize>()]) -> usize { usize::from_be_bytes(bytes) }
 }
 
+/// A marker struct used for describing and converting bytes to their appropriate types from [`NativeEndian`] ordering.
 pub struct NativeEndian;
 impl ByteOrdering for NativeEndian {
     fn u8_from_bytes(bytes: [u8; std::mem::size_of::<u8>()]) -> u8 { u8::from_ne_bytes(bytes) }
