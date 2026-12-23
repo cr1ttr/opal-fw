@@ -25,6 +25,8 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+//! A module for describing and creating vertices meant to be used with the GPU.
+
 use bytemuck::{Pod, Zeroable};
 use wgpu::VertexFormat;
 
