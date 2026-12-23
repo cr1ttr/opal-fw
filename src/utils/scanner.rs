@@ -183,7 +183,7 @@ impl<R: Read> Scanner<R> {
     /// Tries to read the exact number of bytes, and will return a [`ScannerError`] 
     /// constructed from a [`std::io::ErrorKind::UnexpectedEof`], if the end of the file is reached prematurely.
     pub fn read_string(&mut self, len: usize) -> Result<String> {
-        let mut vec = Vec::<u8>::with_capacity(len);
+        let mut vec = vec![0_u8; len];
         let mut buf = vec.as_mut_slice();
         self.input.read_exact(&mut buf)?;
         let string = str::from_utf8(buf)?.to_string();
@@ -215,5 +215,18 @@ impl<R: Read + Seek> Scanner<R> {
     pub fn jump_to_typed<T>(&mut self, offset: usize) -> Result<()> {
         self.input.seek(SeekFrom::Start((offset * std::mem::size_of::<T>()) as u64))?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn read_string() {
+        let mut scanner = Scanner::new("Hello, World".as_bytes());
+        let s = scanner.read_string(5);
+        assert!(s.is_ok());
+        assert_eq!(s.unwrap(), String::from("Hello"));
     }
 }
