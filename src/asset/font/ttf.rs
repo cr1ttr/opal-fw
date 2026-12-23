@@ -41,12 +41,15 @@ use std::fs::File;
 
 use thiserror::Error;
 
-use crate::{asset::AssetLoader, utils::scanner::{Scanner, ScannerError}};
+use crate::{asset::{Asset, AssetLoader, font::Font}, utils::scanner::{Scanner, ScannerError}};
 
 /// The structure for defining a TrueType font file.
 pub struct Ttf {
 
 }
+
+impl Asset for Ttf {}
+impl Font for Ttf {}
 
 /// An error that occurred while loading the TrueType font file format.
 #[derive(Debug, Error)]

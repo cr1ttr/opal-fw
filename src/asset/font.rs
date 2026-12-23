@@ -25,4 +25,9 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+use crate::asset::Asset;
+
+/// A marker trait for font assets.
+pub trait Font: Asset {}
+
 pub mod ttf;
