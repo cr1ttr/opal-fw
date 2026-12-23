@@ -25,6 +25,8 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+//! This module defines the application life cycle.
+
 use std::sync::Arc;
 
 use wgpu::{

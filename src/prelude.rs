@@ -25,6 +25,9 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+
+//! A collection of common opal types, it's recommended to import this.
+
 pub use crate::app::{ApplicationHandler, ApplicationContext};
 pub use crate::types::{Vector2, Vector2I};
 pub use crate::vtx;

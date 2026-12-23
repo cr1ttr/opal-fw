@@ -25,6 +25,8 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+//! A module for facilitating graphics.
+
 use std::collections::HashMap;
 use std::f32::consts::TAU;
 use std::fmt::Debug;
@@ -151,7 +153,7 @@ impl DrawCommand {
     }
 }
 
-pub struct SurfaceInfo {
+pub(crate) struct SurfaceInfo {
     pub surface: Surface<'static>,
     pub config: SurfaceConfiguration
 }
@@ -199,7 +201,7 @@ impl SurfaceInfo {
 }
 
 
-pub struct GraphicsSubsytem {
+pub(crate) struct GraphicsSubsytem {
     pub device: Arc<Device>,
     pub(crate) draw_commands: Vec<DrawCommand>,
     pub primitive_pipeline: PrimitivePipeline,
@@ -217,12 +219,6 @@ impl GraphicsSubsytem {
             primitive_pipeline: PrimitivePipeline::new(&device.clone(), &surface_config),
             surface_size: Vector2I::new(surface_config.width, surface_config.height)
         }
-    }
-
-    pub fn cls(&mut self, color: Color) {
-        // don't bother handling any other draws because clear screen will just overwrite
-        self.draw_commands.clear();
-        self.draw_commands.push(DrawCommand::Clear(color));
     }
 
     pub(crate) fn render_primitive (
@@ -381,7 +377,7 @@ impl GraphicsSubsytem {
     }
 }
 
-pub struct PrimitivePipeline {
+pub(crate) struct PrimitivePipeline {
     pipelines: HashMap<PrimitiveTopology, RenderPipeline>,
 }
 
