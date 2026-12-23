@@ -25,13 +25,13 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
-//! A module for facilitating the loading, saving, and creation of [`asset`]s.
+//! A module for facilitating the loading, saving, and creation of [`Asset`]s.
 //! 
-//! Opal considers files that can be loaded or saved from memory as an [`asset`].
+//! Opal considers files that can be loaded or saved from memory as an [`Asset`].
 //! 
 //! # Examples
 //! 
-//! A non-comprehensive list of [`asset`] types:
+//! A non-comprehensive list of [`Asset`] types:
 //! 
 //! - Audio Sources
 //! - Meshes
@@ -43,7 +43,7 @@
 //! 
 //! Opal's asset support currently is quite poor.
 //! 
-//! It's recommended you implement [`AssetLoader`] and [`Asset`] for any supporting [`asset`] types you may currently need.
+//! It's recommended you implement [`AssetLoader`] and [`Asset`] for any supporting [`Asset`] types you may currently need.
 
 pub mod font;
 
