@@ -25,6 +25,8 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+//! A module dedicated to font assets in opal.
+ 
 use crate::asset::Asset;
 
 /// A marker trait for font assets.
