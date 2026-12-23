@@ -201,13 +201,13 @@ impl<R: Read> Scanner<R> {
 impl<R: Read + Seek> Scanner<R> {
     /// Moves the internal cursor backwards by N bytes * [`size_of<T>`]
     pub fn back_n_typed<T>(&mut self, offset: usize) -> Result<()> {
-        self.input.seek(SeekFrom::Current((offset * std::mem::size_of::<T>()) as i64))?;
+        self.input.seek(SeekFrom::Current(-((offset * std::mem::size_of::<T>()) as i64)))?;
         Ok(())
     }
 
     /// Moves the internal cursor forward by N bytes * [`size_of<T>`]
     pub fn skip_n_typed<T>(&mut self, offset: usize) -> Result<()> {
-        self.input.seek(SeekFrom::Current(-((offset * std::mem::size_of::<T>()) as i64)))?;
+        self.input.seek(SeekFrom::Current((offset * std::mem::size_of::<T>()) as i64))?;
         Ok(())
     }
 
