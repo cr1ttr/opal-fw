@@ -38,11 +38,14 @@ pub struct Ttf {
 
 }
 
+/// An error that occurred while loading the TrueType font file format.
 #[derive(Debug, Error)]
 pub enum TtfLoadError {
+    /// An error constructed from [`ScannerError`].
     #[error("scanner error: {0}")]
     ScannerError(#[from] ScannerError),
 
+    /// An error constructed from [`std::io::Error`].
     #[error("io error: {0}")]
     IoError(#[from] std::io::Error)
 }
