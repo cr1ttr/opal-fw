@@ -25,6 +25,9 @@
 /*\                                                                          \*/
 /*\--------------------------------------------------------------------------\*/
 
+
+//! A module for creating vectors, and performing operations on them.
+
 use std::ops::{Add, Mul, Sub};
 use crate::types::color::Color;
 use crate::types::generic::{Float, Integer};
@@ -35,13 +38,18 @@ use crate::vtx;
 macro_rules! vector2_impl {
     ($name:ident, $constraint:ident) => {
         #[derive(Debug, Clone, Copy)]
+        #[doc=concat!("A vector struct that stores arbitrary, [`", stringify!($constraint), "`] components..")]
+        /// A vector struct that stores arbitrary 
         pub struct $name<T: $constraint> {
+            /// The X component.
             pub x: T,
+            /// The Y component.
             pub y: T   
         }
 
 
-        impl<T: $constraint> $name<T> {    
+        impl<T: $constraint> $name<T> { 
+            #[doc=concat!("A constructor for a ", stringify!($name), ", takes in 2 arbitrary [`", stringify!($constraint), "`] components.")]
             pub fn new(x: T, y: T) -> Self {
                 Self { x, y }
             }
@@ -78,6 +86,17 @@ vector2_impl!(Vector2I, Integer);
 
 
 impl<T: Float> Vector2<T> {
+    /// Component-wise non-clamping linear interpolation.
+    /// 
+    /// # Example
+    /// 
+    /// ```
+    /// let a = Vector2::new(0.0, 0.0);
+    /// let b = Vector2::new(128.0, 128.0);
+    /// let t = 0.5;
+    /// 
+    /// a.lerp(b, t); 
+    /// ```
     pub fn lerp(&self, rhs: Self, t: T) -> Self {
         Self { 
             x: lerp(self.x, rhs.x, t), 
@@ -94,6 +113,19 @@ impl<F: Float> From<(F, F)> for Vector2<F> {
 } 
 
 impl Vector2<f32> {
+    /// A vector to vertex conversion, useful for converting between API and low-level graphics plumbing between opal and wgpu.
+    /// 
+    /// Since this requires converting to normalized device coordinates, a screen size is required.
+    /// 
+    /// Since vectors do not hold arbitrary color data, it's required to supply one as well.
+    /// 
+    /// # Example
+    /// ```
+    /// let point = Vector2::new(128.0, 128.0);
+    /// let screen_size = Vector2I::new(256.0, 256.0);
+    /// // Converts a point at (128.0, 128.0) into a vertex at normalized device coordinates, (0.0, 0.0)
+    /// point.to_vertex(screen_size, Color::WHITE)
+    /// ```
     pub fn to_vertex(&self, screen_size: Vector2I<u32>, color: Color) -> Vertex {
         let (x, y) = screen_to_clip(screen_size.x, screen_size.y, self.x as i32, self.y as i32);
         vtx!(x, y, color)
