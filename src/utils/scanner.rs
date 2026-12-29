@@ -216,6 +216,12 @@ impl<R: Read + Seek> Scanner<R> {
         self.input.seek(SeekFrom::Start((offset * std::mem::size_of::<T>()) as u64))?;
         Ok(())
     }
+
+    /// Gets the current position in the scanner. 
+    /// Useful for debug purposes and error reporting.
+    pub fn scanner_pos(&mut self) -> Result<u64> {
+        Ok(self.input.stream_position()?)
+    }
 }
 
 #[cfg(test)]

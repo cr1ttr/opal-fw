@@ -66,7 +66,7 @@ pub trait AssetLoader {
     /// To actually make use of `path`, you should do `let path = path.as_ref();` at the start of this function. 
     /// 
     /// On success this returns [`Self::Output`], on failure, [`Self::Error`].
-    fn load(path: impl AsRef<str>) -> Result<Self::Output, Self::Error>; 
+    fn load(&mut self, path: impl AsRef<str>) -> Result<Self::Output, Self::Error>; 
 }
 
 /// A simple marker trait that signifies that a type is to be treated as an Opal [`Asset`]
