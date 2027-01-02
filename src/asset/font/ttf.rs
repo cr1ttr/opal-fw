@@ -136,6 +136,12 @@ impl AssetLoader for TtfLoader {
             &mut scanner
         )?;
 
+        let desired_table = cmap_subtables.iter().find (
+            |t| t.platform_id == PlatformId::Microsoft(MicrosoftPlatformIdSpecifier::UnicodeUcs)
+        );
+
+        println!("{desired_table:#?}");
+
         let mut file = File::create("font-info.txt")?;
         writeln!(file, "----------------------------------------------");
         writeln!(file, "TrueType File Information");
@@ -174,9 +180,34 @@ mod tests {
     }
 }
 
+#[derive(Debug)]
+pub(crate) enum CharacterMap {
+    SingleByte(SingleByteCharacterMap),     // Format 0
+    CjkAsia,        // Format 2
+    TwoByteSparse,  // Format 4
+    TwoByteDense,   // Format 6
+    MixedBytes,     // Format 8
+    FourByteDense,  // Format 10
+    FourByteSparse, // Format 12
+    LastResort,     // Format 13
+    UnicodeVarSeq,  // Format 14
+}
+
+#[derive(Debug)]
+pub(crate) struct SingleByteCharacterMap {
+    length: u16,
+    language: MacintoshPlatformIdSpecifier
+}
+
+impl TtfLoader {
+
+}
+
 pub(crate) type TtfScanner = Scanner<Cursor<Vec<u8>>>;
 
 pub(crate) type TableDirectory = HashMap<TableKind, TableDirectoryEntry>;
+
+
 
 impl TtfLoader {
     pub(crate) fn load_table_directory (
@@ -207,6 +238,7 @@ impl TtfLoader {
 pub(crate) struct CharacterMapEncodingSubtable {
     platform_id: PlatformId,
     offset: u32
+
 }
 
 
@@ -241,7 +273,7 @@ impl TtfLoader {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub(crate) enum UnicodePlatformIdSpecifier {
     Version(f32),
     Iso10646,
@@ -251,7 +283,256 @@ pub(crate) enum UnicodePlatformIdSpecifier {
     LastResort
 }
 
-#[derive(Debug)]
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MacintoshLanguageCode {
+    English,
+    French,
+    German,
+    Italian,
+    Dutch,
+    Swedish,
+    Spanish,
+    Danish,
+    Portuguese,
+    Norwegian,
+    Hebrew,
+    Japanese,
+    Arabic,
+    Finnish,
+    Greek,
+    Icelandic,
+    Maltese,
+    Turkish,
+    Croatian,
+    ChineseTraditional,
+    Urdu,
+    Hindi,
+    Thai,
+    Korean,
+    Lithuanian,
+    Polish,
+    Hungarian,
+    Estonian,
+    Latvian,
+    Sami,
+    FarsiPersian,
+    Russian,
+    ChineseSimplified,
+    Flemish,
+    IrishGaelic,
+    Albanian,
+    Romanian,
+    Czech,
+    Slovak,
+    Slovenian,
+    Yiddish,
+    Serbian,
+    Macedonian,
+    Bulgarian,
+    Ukrainian,
+    Byelorussian,
+    Uzbek,
+    Kazakh,
+    AzerbaijaniCyrillic,
+    AzerbaijaniArabic,
+    Armenian,
+    Georgian,
+    Moldavian,
+    Kirghiz,
+    Tajiki,
+    Turkmen,
+    MongolianTraditional,
+    MongolianCyrillic,
+    Pashto,
+    Kurdish,
+    Kashmiri,
+    Sindhi,
+    Tibetan,
+    Nepali,
+    Sanskrit,
+    Marathi,
+    Bengali,
+    Assamese,
+    Gujarati,
+    Punjabi,
+    Oriya,
+    Malayalam,
+    Kannada,
+    Tamil,
+    Telugu,
+    Sinhalese,
+    Burmese,
+    Khmer,
+    Lao,
+    Vietnamese,
+    Indonesian,
+    Tagalog,
+    MalayRoman,
+    MalayArabic,
+    Amharic,
+    Tigrinya,
+    Galla,
+    Somali,
+    Swahili,
+    KinyarwandaRuanda,
+    Rundi,
+    NyanjaChewa,
+    Malagasy,
+    Esperanto,
+    Welsh,
+    Basque,
+    Catalan,
+    Latin,
+    Quechua,
+    Guarani,
+    Aymara,
+    Tatar,
+    Uighur,
+    Dzongkha,
+    JavaneseRoman,
+    SundaneseRoman,
+    Galician,
+    Afrikaans,
+    Breton,
+    Inuktitut,
+    ScottishGaelic,
+    ManxGaelic,
+    IrishGaelicDotted,
+    Tongan,
+    GreekPolytonic,
+    Greenlandic,
+    AzerbaijaniRoman,
+}
+
+impl TryFrom<u16> for MacintoshLanguageCode {
+    type Error = TtfLoadError;
+
+    fn try_from(value: u16) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::English),
+            1 => Ok(Self::French),
+            2 => Ok(Self::German),
+            3 => Ok(Self::Italian),
+            4 => Ok(Self::Dutch),
+            5 => Ok(Self::Swedish),
+            6 => Ok(Self::Spanish),
+            7 => Ok(Self::Danish),
+            8 => Ok(Self::Portuguese),
+            9 => Ok(Self::Norwegian),
+            10 => Ok(Self::Hebrew),
+            11 => Ok(Self::Japanese),
+            12 => Ok(Self::Arabic),
+            13 => Ok(Self::Finnish),
+            14 => Ok(Self::Greek),
+            15 => Ok(Self::Icelandic),
+            16 => Ok(Self::Maltese),
+            17 => Ok(Self::Turkish),
+            18 => Ok(Self::Croatian),
+            19 => Ok(Self::ChineseTraditional),
+            20 => Ok(Self::Urdu),
+            21 => Ok(Self::Hindi),
+            22 => Ok(Self::Thai),
+            23 => Ok(Self::Korean),
+            24 => Ok(Self::Lithuanian),
+            25 => Ok(Self::Polish),
+            26 => Ok(Self::Hungarian),
+            27 => Ok(Self::Estonian),
+            28 => Ok(Self::Latvian),
+            29 => Ok(Self::Sami),
+            31 => Ok(Self::FarsiPersian),
+            32 => Ok(Self::Russian),
+            33 => Ok(Self::ChineseSimplified),
+            34 => Ok(Self::Flemish),
+            35 => Ok(Self::IrishGaelic),
+            36 => Ok(Self::Albanian),
+            37 => Ok(Self::Romanian),
+            38 => Ok(Self::Czech),
+            39 => Ok(Self::Slovak),
+            40 => Ok(Self::Slovenian),
+            41 => Ok(Self::Yiddish),
+            42 => Ok(Self::Serbian),
+            43 => Ok(Self::Macedonian),
+            44 => Ok(Self::Bulgarian),
+            45 => Ok(Self::Ukrainian),
+            46 => Ok(Self::Byelorussian),
+            47 => Ok(Self::Uzbek),
+            48 => Ok(Self::Kazakh),
+            49 => Ok(Self::AzerbaijaniCyrillic),
+            50 => Ok(Self::AzerbaijaniArabic),
+            51 => Ok(Self::Armenian),
+            52 => Ok(Self::Georgian),
+            53 => Ok(Self::Moldavian),
+            54 => Ok(Self::Kirghiz),
+            55 => Ok(Self::Tajiki),
+            56 => Ok(Self::Turkmen),
+            57 => Ok(Self::MongolianTraditional),
+            58 => Ok(Self::MongolianCyrillic),
+            59 => Ok(Self::Pashto),
+            60 => Ok(Self::Kurdish),
+            61 => Ok(Self::Kashmiri),
+            62 => Ok(Self::Sindhi),
+            63 => Ok(Self::Tibetan),
+            64 => Ok(Self::Nepali),
+            65 => Ok(Self::Sanskrit),
+            66 => Ok(Self::Marathi),
+            67 => Ok(Self::Bengali),
+            68 => Ok(Self::Assamese),
+            69 => Ok(Self::Gujarati),
+            70 => Ok(Self::Punjabi),
+            71 => Ok(Self::Oriya),
+            72 => Ok(Self::Malayalam),
+            73 => Ok(Self::Kannada),
+            74 => Ok(Self::Tamil),
+            75 => Ok(Self::Telugu),
+            76 => Ok(Self::Sinhalese),
+            77 => Ok(Self::Burmese),
+            78 => Ok(Self::Khmer),
+            79 => Ok(Self::Lao),
+            80 => Ok(Self::Vietnamese),
+            81 => Ok(Self::Indonesian),
+            82 => Ok(Self::Tagalog),
+            83 => Ok(Self::MalayRoman),
+            84 => Ok(Self::MalayArabic),
+            85 => Ok(Self::Amharic),
+            86 => Ok(Self::Tigrinya),
+            87 => Ok(Self::Galla),
+            88 => Ok(Self::Somali),
+            89 => Ok(Self::Swahili),
+            90 => Ok(Self::KinyarwandaRuanda),
+            91 => Ok(Self::Rundi),
+            92 => Ok(Self::NyanjaChewa),
+            93 => Ok(Self::Malagasy),
+            94 => Ok(Self::Esperanto),
+            128 => Ok(Self::Welsh),
+            129 => Ok(Self::Basque),
+            130 => Ok(Self::Catalan),
+            131 => Ok(Self::Latin),
+            132 => Ok(Self::Quechua),
+            133 => Ok(Self::Guarani),
+            134 => Ok(Self::Aymara),
+            135 => Ok(Self::Tatar),
+            136 => Ok(Self::Uighur),
+            137 => Ok(Self::Dzongkha),
+            138 => Ok(Self::JavaneseRoman),
+            139 => Ok(Self::SundaneseRoman),
+            140 => Ok(Self::Galician),
+            141 => Ok(Self::Afrikaans),
+            142 => Ok(Self::Breton),
+            143 => Ok(Self::Inuktitut),
+            144 => Ok(Self::ScottishGaelic),
+            145 => Ok(Self::ManxGaelic),
+            146 => Ok(Self::IrishGaelicDotted),
+            147 => Ok(Self::Tongan),
+            148 => Ok(Self::GreekPolytonic),
+            149 => Ok(Self::Greenlandic),
+            150 => Ok(Self::AzerbaijaniRoman),
+            _ => Err(TtfLoadError::UnexpectedError("couldn't create a macintosh language code from value".into())),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
 pub(crate) enum MicrosoftPlatformIdSpecifier {
     Symbol,
     UnicodeBmp,
@@ -280,14 +561,14 @@ impl TryFrom<u16> for MicrosoftPlatformIdSpecifier {
 }
 
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub(crate) enum PlatformId {
     Unicode(UnicodePlatformIdSpecifier),
     Macintosh(MacintoshPlatformIdSpecifier),
     Microsoft(MicrosoftPlatformIdSpecifier)
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub (crate) enum MacintoshPlatformIdSpecifier {
     Roman,
     Japanese,
