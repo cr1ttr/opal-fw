@@ -37,7 +37,7 @@
 // ignore this for now.
 #![allow(unused)]
 
-use std::{collections::{HashMap, HashSet, btree_map::Range}, fmt::format, fs::File, io::{BufReader, Cursor, Read, Seek, Write}, ops::{BitAnd, Not}};
+use std::{collections::{HashMap, HashSet, btree_map::Range}, fmt::{format, write}, fs::File, io::{BufReader, Cursor, Read, Seek, Write}, ops::{BitAnd, Not}};
 
 use thiserror::Error;
 use wgpu::naga::valid::FunctionError::InvalidCooperativeDataPointer;
@@ -48,18 +48,6 @@ use crate::{asset::{Asset, AssetLoader, font::{Font, ttf::TtfLoadError::Unexpect
 #[derive(Debug, Default)]
 pub struct Ttf;
 
-#[derive(PartialEq, Eq, PartialOrd, Debug)]
-struct CharacterGrouping {
-    start: u32,
-    end: u32,
-    code: u32 
-}
-
-impl Ord for CharacterGrouping {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.start.cmp(&other.start)
-    }
-}
 
 
 impl Asset for Ttf {}
@@ -138,9 +126,18 @@ impl AssetLoader for TtfLoader {
 
         let desired_table = cmap_subtables.iter().find (
             |t| t.platform_id == PlatformId::Microsoft(MicrosoftPlatformIdSpecifier::UnicodeUcs)
-        );
+        ).ok_or(TtfLoadError::UnexpectedError("couldn't find desired encoding table".into()))?;
 
-        println!("{desired_table:#?}");
+        let Some(cmap) = table_directory.get(&TableKind::CMAP) else {
+            return Err(TtfLoadError::MissingTable { expected: TableKind::CMAP });
+        };
+
+        let char_map = CharacterMap::load_from_scanner(
+            &mut scanner, 
+            &desired_table.platform_id, 
+            cmap.offset as usize, 
+            desired_table.offset as usize
+        )?;
 
         let mut file = File::create("font-info.txt")?;
         writeln!(file, "----------------------------------------------");
@@ -160,10 +157,25 @@ impl AssetLoader for TtfLoader {
         writeln!(file, "----------------------------------------------");
         writeln!(file, "{:#?}", cmap_subtables);
         writeln!(file, "----------------------------------------------");
+        writeln!(file, "{:#?}", char_map);        
+        writeln!(file, "----------------------------------------------");
 
+        match char_map {
+            CharacterMap::FourByteSparse(cmap) => {
+                let idx = match cmap.groups.find_group_idx_by_code_point('A' as u32) {
+                    Ok(idx) => idx,
+                    Err(_) => panic!(),
+                };
+                writeln!(file, "{:#?}", cmap.groups.0[idx]); 
+            },
+            _ => panic!()        
+        }
+        writeln!(file, "----------------------------------------------");
 
 
         Ok(Ttf)
+
+        
     }
 }
 
@@ -180,27 +192,198 @@ mod tests {
     }
 }
 
+
 #[derive(Debug)]
 pub(crate) enum CharacterMap {
-    SingleByte(SingleByteCharacterMap),     // Format 0
-    CjkAsia,        // Format 2
-    TwoByteSparse,  // Format 4
-    TwoByteDense,   // Format 6
-    MixedBytes,     // Format 8
-    FourByteDense,  // Format 10
-    FourByteSparse, // Format 12
-    LastResort,     // Format 13
-    UnicodeVarSeq,  // Format 14
+    // Format 0
+    SingleByte,     
+    // Format 2
+    CjkAsia,        
+    // Format 4
+    TwoByteSparse,  
+    // Format 6
+    TwoByteDense,   
+    // Format 8
+    MixedBytes,     
+    // Format 10
+    FourByteDense,  
+    // Format 12
+    FourByteSparse(FourByteSparseCharacterMap), 
+    // Format 13
+    LastResort,     
+    // Format 14
+    UnicodeVarSeq,  
 }
+
+impl CharacterMap {
+    pub(crate) fn load_from_scanner (
+        scanner: &mut TtfScanner,
+        platform: &PlatformId,
+        cmap_offset: usize,
+        encoding_table_offset: usize
+    ) -> Result<CharacterMap, TtfLoadError> {
+        scanner.jump_to_typed::<u8>(encoding_table_offset + cmap_offset)?;
+
+        let is_macintosh = match platform {
+            PlatformId::Macintosh(_) => true,
+            _ => false
+        };
+
+        let fmt_val = scanner.read_u16::<BigEndian>()?;
+
+        let fmt = match fmt_val {
+            12 => Self::FourByteSparse(Self::load_four_byte_sparse_map(scanner, is_macintosh)?),
+            _ => {
+                println!("{fmt_val}");
+                return Err(TtfLoadError::UnexpectedError("unknown character map encoding format".into()))
+            }
+        };
+
+        Ok(fmt)
+    }
+
+    pub(crate) fn load_four_byte_sparse_map (
+        scanner: &mut TtfScanner,
+        is_macintosh: bool
+    ) -> Result<FourByteSparseCharacterMap, TtfLoadError> {
+        let reserved = scanner.read_u16::<BigEndian>()?;
+        let length = scanner.read_u32::<BigEndian>()?;
+        let language: Option<MacintoshLanguageCode> = {
+            let value = scanner.read_u32::<BigEndian>()?.try_into()?;
+            
+            match is_macintosh {
+                true => Some(value),
+                false => None,
+            }
+        };
+        let n_groups = scanner.read_u32::<BigEndian>()?;
+
+        let groups: CharacterGroups = {
+            let mut groups = vec![];
+            
+            for _ in 0..n_groups {
+                groups.push(CharacterGroup::load_from_scanner(scanner)?);
+            }
+
+            if !groups.is_sorted_by_key(|g| g.start_char_code) {
+                groups.sort_by_key(|g| g.start_char_code);
+            }
+
+            CharacterGroups(groups)
+        };
+
+        Ok(FourByteSparseCharacterMap {
+            reserved,
+            length,
+            language,
+            n_groups,
+            groups,
+        })
+    }
+}
+
+
+#[derive(Debug)]
+pub(crate) struct FourByteSparseCharacterMap {
+    reserved: u16,
+    length: u32,
+    language: Option<MacintoshLanguageCode>,
+    n_groups: u32,
+    groups: CharacterGroups
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd)]
+pub(crate) struct CharacterGroup {
+    start_char_code: u32,
+    end_char_code: u32,
+    start_glyph_code: u32
+}
+
+impl Ord for CharacterGroup {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.start_char_code.cmp(&other.start_char_code)
+    }
+}
+
+impl CharacterGroup {
+    pub(crate) fn load_from_scanner (
+        scanner: &mut TtfScanner
+    ) -> Result<Self, TtfLoadError>{
+        Ok(Self { 
+            start_char_code: scanner.read_u32::<BigEndian>()?, 
+            end_char_code: scanner.read_u32::<BigEndian>()?, 
+            start_glyph_code: scanner.read_u32::<BigEndian>()? 
+        })
+    }
+}
+
+#[derive(Debug)]
+struct CharacterGroups(Vec<CharacterGroup>);
+
+impl CharacterGroups {
+    pub(crate) fn find_group_idx_by_code_point(&self, cp: u32) -> Result<usize, usize> {
+        self.0.binary_search_by(|g| {
+            if cp < g.start_char_code {
+                std::cmp::Ordering::Greater
+            } else if cp > g.end_char_code {
+                std::cmp::Ordering::Less
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        })
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct FourByteDenseCharacterMap {
+    reserved: u16,
+    length: u32,
+    language: Option<MacintoshLanguageCode>,
+    start_char_code: u32,
+    num_chars: u32,
+    gylphs: u16
+}
+
 
 #[derive(Debug)]
 pub(crate) struct SingleByteCharacterMap {
     length: u16,
-    language: MacintoshPlatformIdSpecifier
+    language: Option<MacintoshLanguageCode>,
+    index_array: [u8; 256]
 }
 
-impl TtfLoader {
+#[derive(Debug)]
+pub(crate) struct TwoByteSparseCharacterMap {
+    length: u16,
+    language: Option<MacintoshLanguageCode>,
+    seg_count_x2: u16,
+    search_range: u16,
+    entry_selector: u16,
+    range_shift: u16,
+    end_code: Vec<u16>,
+    reserved_pad: u16,
+    start_code: Vec<u16>,
+    id_delta: Vec<u16>,
+    id_range_offset: Vec<u16>,
+    glyph_index_array: Vec<u16>
+}
 
+
+#[derive(Debug)]
+pub(crate) struct CjkAsiaCharacterMap {
+    length: u16,
+    language: Option<MacintoshLanguageCode>,
+    subheader_keys: [u16; 256],
+    subheaders: Vec<SubheaderData>,
+    glyph_index_array: Vec<u16>
+}
+
+#[derive(Debug)]
+pub(crate) struct SubheaderData {
+    first_code: u16,
+    entry_count: u16,
+    id_delta: i16,
+    id_range_offset: u16
 }
 
 pub(crate) type TtfScanner = Scanner<Cursor<Vec<u8>>>;
@@ -531,6 +714,134 @@ impl TryFrom<u16> for MacintoshLanguageCode {
         }
     }
 }
+
+impl TryFrom<u32> for MacintoshLanguageCode {
+    type Error = TtfLoadError;
+
+    fn try_from(value: u32) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::English),
+            1 => Ok(Self::French),
+            2 => Ok(Self::German),
+            3 => Ok(Self::Italian),
+            4 => Ok(Self::Dutch),
+            5 => Ok(Self::Swedish),
+            6 => Ok(Self::Spanish),
+            7 => Ok(Self::Danish),
+            8 => Ok(Self::Portuguese),
+            9 => Ok(Self::Norwegian),
+            10 => Ok(Self::Hebrew),
+            11 => Ok(Self::Japanese),
+            12 => Ok(Self::Arabic),
+            13 => Ok(Self::Finnish),
+            14 => Ok(Self::Greek),
+            15 => Ok(Self::Icelandic),
+            16 => Ok(Self::Maltese),
+            17 => Ok(Self::Turkish),
+            18 => Ok(Self::Croatian),
+            19 => Ok(Self::ChineseTraditional),
+            20 => Ok(Self::Urdu),
+            21 => Ok(Self::Hindi),
+            22 => Ok(Self::Thai),
+            23 => Ok(Self::Korean),
+            24 => Ok(Self::Lithuanian),
+            25 => Ok(Self::Polish),
+            26 => Ok(Self::Hungarian),
+            27 => Ok(Self::Estonian),
+            28 => Ok(Self::Latvian),
+            29 => Ok(Self::Sami),
+            31 => Ok(Self::FarsiPersian),
+            32 => Ok(Self::Russian),
+            33 => Ok(Self::ChineseSimplified),
+            34 => Ok(Self::Flemish),
+            35 => Ok(Self::IrishGaelic),
+            36 => Ok(Self::Albanian),
+            37 => Ok(Self::Romanian),
+            38 => Ok(Self::Czech),
+            39 => Ok(Self::Slovak),
+            40 => Ok(Self::Slovenian),
+            41 => Ok(Self::Yiddish),
+            42 => Ok(Self::Serbian),
+            43 => Ok(Self::Macedonian),
+            44 => Ok(Self::Bulgarian),
+            45 => Ok(Self::Ukrainian),
+            46 => Ok(Self::Byelorussian),
+            47 => Ok(Self::Uzbek),
+            48 => Ok(Self::Kazakh),
+            49 => Ok(Self::AzerbaijaniCyrillic),
+            50 => Ok(Self::AzerbaijaniArabic),
+            51 => Ok(Self::Armenian),
+            52 => Ok(Self::Georgian),
+            53 => Ok(Self::Moldavian),
+            54 => Ok(Self::Kirghiz),
+            55 => Ok(Self::Tajiki),
+            56 => Ok(Self::Turkmen),
+            57 => Ok(Self::MongolianTraditional),
+            58 => Ok(Self::MongolianCyrillic),
+            59 => Ok(Self::Pashto),
+            60 => Ok(Self::Kurdish),
+            61 => Ok(Self::Kashmiri),
+            62 => Ok(Self::Sindhi),
+            63 => Ok(Self::Tibetan),
+            64 => Ok(Self::Nepali),
+            65 => Ok(Self::Sanskrit),
+            66 => Ok(Self::Marathi),
+            67 => Ok(Self::Bengali),
+            68 => Ok(Self::Assamese),
+            69 => Ok(Self::Gujarati),
+            70 => Ok(Self::Punjabi),
+            71 => Ok(Self::Oriya),
+            72 => Ok(Self::Malayalam),
+            73 => Ok(Self::Kannada),
+            74 => Ok(Self::Tamil),
+            75 => Ok(Self::Telugu),
+            76 => Ok(Self::Sinhalese),
+            77 => Ok(Self::Burmese),
+            78 => Ok(Self::Khmer),
+            79 => Ok(Self::Lao),
+            80 => Ok(Self::Vietnamese),
+            81 => Ok(Self::Indonesian),
+            82 => Ok(Self::Tagalog),
+            83 => Ok(Self::MalayRoman),
+            84 => Ok(Self::MalayArabic),
+            85 => Ok(Self::Amharic),
+            86 => Ok(Self::Tigrinya),
+            87 => Ok(Self::Galla),
+            88 => Ok(Self::Somali),
+            89 => Ok(Self::Swahili),
+            90 => Ok(Self::KinyarwandaRuanda),
+            91 => Ok(Self::Rundi),
+            92 => Ok(Self::NyanjaChewa),
+            93 => Ok(Self::Malagasy),
+            94 => Ok(Self::Esperanto),
+            128 => Ok(Self::Welsh),
+            129 => Ok(Self::Basque),
+            130 => Ok(Self::Catalan),
+            131 => Ok(Self::Latin),
+            132 => Ok(Self::Quechua),
+            133 => Ok(Self::Guarani),
+            134 => Ok(Self::Aymara),
+            135 => Ok(Self::Tatar),
+            136 => Ok(Self::Uighur),
+            137 => Ok(Self::Dzongkha),
+            138 => Ok(Self::JavaneseRoman),
+            139 => Ok(Self::SundaneseRoman),
+            140 => Ok(Self::Galician),
+            141 => Ok(Self::Afrikaans),
+            142 => Ok(Self::Breton),
+            143 => Ok(Self::Inuktitut),
+            144 => Ok(Self::ScottishGaelic),
+            145 => Ok(Self::ManxGaelic),
+            146 => Ok(Self::IrishGaelicDotted),
+            147 => Ok(Self::Tongan),
+            148 => Ok(Self::GreekPolytonic),
+            149 => Ok(Self::Greenlandic),
+            150 => Ok(Self::AzerbaijaniRoman),
+            _ => Err(TtfLoadError::UnexpectedError("couldn't create a macintosh language code from value".into())),
+        }
+    }
+}
+
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum MicrosoftPlatformIdSpecifier {
